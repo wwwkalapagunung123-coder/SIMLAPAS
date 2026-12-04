@@ -3,34 +3,47 @@
 /// Class Kunjungan merepresentasikan sesi kunjungan warga binaan ke Lapas.
 class Kunjungan {
   final int? id;
-  String namaPengunjung;
-  String hubungan;
-  String noRegNarapidana;
-  String namaNarapidana;
-  String waktu;
-  String status; // 'Terjadwal', 'Berlangsung', 'Selesai'
+  final String _namaPengunjung;
+  final String _hubungan;
+  final String _noRegNarapidana;
+  final String _namaNarapidana;
+  String _waktu;
+  String _status; // 'Terjadwal', 'Berlangsung', 'Selesai'
 
   Kunjungan({
     this.id,
-    required this.namaPengunjung,
-    required this.hubungan,
-    required this.noRegNarapidana,
-    required this.namaNarapidana,
-    required this.waktu,
-    this.status = 'Terjadwal',
-  });
+    required String namaPengunjung,
+    required String hubungan,
+    required String noRegNarapidana,
+    required String namaNarapidana,
+    required String waktu,
+    String status = 'Terjadwal',
+  }) : _namaPengunjung = namaPengunjung,
+       _hubungan = hubungan,
+       _noRegNarapidana = noRegNarapidana,
+       _namaNarapidana = namaNarapidana,
+       _waktu = waktu,
+       _status = status;
+
+  String get namaPengunjung => _namaPengunjung;
+  String get hubungan => _hubungan;
+  String get noRegNarapidana => _noRegNarapidana;
+  String get namaNarapidana => _namaNarapidana;
+  String get waktu => _waktu;
+  String get status => _status;
 
   bool jadwalkan(String waktuBaru) {
-    waktu = waktuBaru;
+    if (waktuBaru.trim().isEmpty) return false;
+    _waktu = waktuBaru.trim();
     return true;
   }
 
   void selesaikan() {
-    status = 'Selesai';
+    _status = 'Selesai';
   }
 
   void mulai() {
-    status = 'Berlangsung';
+    _status = 'Berlangsung';
   }
 
   String info() =>
@@ -51,12 +64,12 @@ class Kunjungan {
   Map<String, Object?> toMap() {
     return {
       if (id != null) 'id': id,
-      'nama_pengunjung': namaPengunjung,
-      'hubungan': hubungan,
-      'no_reg_napi': noRegNarapidana,
-      'nama_napi': namaNarapidana,
-      'waktu': waktu,
-      'status': status,
+      'nama_pengunjung': _namaPengunjung,
+      'hubungan': _hubungan,
+      'no_reg_napi': _noRegNarapidana,
+      'nama_napi': _namaNarapidana,
+      'waktu': _waktu,
+      'status': _status,
     };
   }
 }

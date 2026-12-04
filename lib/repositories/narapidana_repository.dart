@@ -99,7 +99,7 @@ class NarapidanaRepository {
       orElse: () => throw StateError('Narapidana tidak ditemukan.'),
     );
 
-    napi.status = statusBaru;
+    napi.ubahStatus(statusBaru);
     await updateNarapidana(napi);
   }
 }

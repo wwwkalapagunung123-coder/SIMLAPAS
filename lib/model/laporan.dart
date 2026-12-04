@@ -1,4 +1,4 @@
-// file: lib/models/laporan.dart
+// file: lib/model/laporan.dart
 abstract class Laporan {
   String buatLaporan();
 }
