@@ -23,10 +23,7 @@ class DetailNarapidanaScreen extends StatelessWidget {
     final noReg = narapidana.noRegistrasi;
     final blokSel = '${narapidana.blok} / ${narapidana.selNomor}';
     final tglMasuk = narapidana.tanggalMasuk.toIso8601String().substring(0, 10);
-    final estimasiBebas = narapidana.estimasiBebas.toIso8601String().substring(
-      0,
-      10,
-    );
+    final estimasiBebas = narapidana.estimasiBebasLabel;
     final status = narapidana.status;
 
     return Scaffold(

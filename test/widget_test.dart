@@ -292,7 +292,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Ringkasan operasional'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -327,17 +327,35 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Setujui Remisi (30 hari)'), findsOneWidget);
+      expect(find.text('Setujui Remisi'), findsOneWidget);
       expect(find.text('Setujui Pembebasan Bersyarat'), findsNothing);
 
+      await tester.enterText(find.widgetWithText(TextField, 'Hari'), '10');
+      await tester.enterText(find.widgetWithText(TextField, 'Bulan'), '2');
+      await tester.enterText(find.widgetWithText(TextField, 'Tahun'), '1');
+      await tester.tap(find.text('Setujui Remisi'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+
+      final napiSetelahRemisi = await tester.runAsync(() async {
+        final rows = await DatabaseHelper.instance.getAllNarapidana();
+        return rows.singleWhere((row) => row['no_reg'] == noReg);
+      });
+      expect(napiSetelahRemisi?['estimasi_bebas'], '2026-10-22');
+
       await tester.tap(find.text('Pembebasan Bersyarat (1)'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
       await tester.pump();
       expect(find.text('Setujui Pembebasan Bersyarat'), findsOneWidget);
-      expect(find.text('Setujui Remisi (30 hari)'), findsNothing);
+      expect(find.text('Setujui Remisi'), findsNothing);
 
       await tester.tap(find.text('Setujui Pembebasan Bersyarat'));
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
       );
       await tester.pump();
 
@@ -359,9 +377,9 @@ void main() {
       );
       expect(laporan, contains('Narapidana dibebaskan: 1 orang.'));
 
-      await tester.tap(find.byTooltip('Segarkan data dari database'));
+      await tester.tap(find.byTooltip('refresh'));
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
       );
       await tester.pump();
       expect(
@@ -435,6 +453,7 @@ void main() {
       final db = await DatabaseHelper.instance.database;
       final suffix = DateTime.now().microsecondsSinceEpoch.toString();
       final noReg = 'LAYER-$suffix';
+      final noRegSeumurHidup = 'LAYER-LIFE-$suffix';
       final namaBlok = 'Blok LAYER-$suffix';
       final estimasiBebas = DateTime(2027, 1, 1);
 
@@ -453,6 +472,7 @@ void main() {
             noReg: noReg,
             blokNama: namaBlok,
             selNomor: '$namaBlok-01',
+            tanggalMasuk: DateTime(2025, 1, 1),
             estimasiBebas: estimasiBebas,
           ),
           isTrue,
@@ -461,8 +481,26 @@ void main() {
         final napi = (await controller.muatNarapidanaByBlok(namaBlok)).single;
         expect(napi.noRegistrasi, noReg);
         expect(napi.estimasiBebas, estimasiBebas);
+
+        await controller.daftarkanNarapidana(
+          nama: 'Narapidana Seumur Hidup',
+          noReg: noRegSeumurHidup,
+          blokNama: namaBlok,
+          selNomor: '$namaBlok-02',
+          tanggalMasuk: DateTime(2025, 1, 1),
+          estimasiBebas: null,
+        );
+        final napiSeumurHidup = (await controller.muatSemuaNarapidana())
+            .singleWhere((item) => item.noRegistrasi == noRegSeumurHidup);
+        expect(napiSeumurHidup.estimasiBebas, isNull);
+        expect(napiSeumurHidup.estimasiBebasLabel, 'Seumur hidup');
       } finally {
         await db.delete('narapidana', where: 'no_reg = ?', whereArgs: [noReg]);
+        await db.delete(
+          'narapidana',
+          where: 'no_reg = ?',
+          whereArgs: [noRegSeumurHidup],
+        );
         await db.delete('blok', where: 'nama_blok = ?', whereArgs: [namaBlok]);
       }
     },
@@ -604,10 +642,10 @@ void main() {
           nama: 'Nama Narapidana Uji',
           noRegistrasi: 'TEST-DETAIL',
           status: 'Aktif',
+          tanggalMasuk: DateTime(2024, 1, 1),
+          estimasiBebas: DateTime(2026, 1, 1),
           blok: 'Blok A',
           selNomor: 'A-01',
-          tanggalMasuk: DateTime(2026, 1, 1),
-          estimasiBebas: DateTime(2027, 1, 1),
         ),
       ),
     );
@@ -616,7 +654,7 @@ void main() {
   testWidgets('petugas screen loads typed petugas data', (
     WidgetTester tester,
   ) async {
-    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -631,5 +669,59 @@ void main() {
 
     expect(find.text('Dina Pratama'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('petugas can be removed after confirmation', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = (await tester.runAsync(() => DatabaseHelper.instance.database))!;
+    final suffix = DateTime.now().microsecondsSinceEpoch.toString();
+    final id = (await tester.runAsync(
+      () => DatabaseHelper.instance.registerUser(
+        nama: 'Petugas Hapus Uji',
+        nip: 'HAPUS-$suffix',
+        password: 'password',
+        role: 'Sipir',
+        blok: '-',
+      ),
+    ))!;
+
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: PetugasScreen())),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+
+      final deleteButton = find.byKey(ValueKey('hapus-petugas-$id'));
+      expect(deleteButton, findsOneWidget);
+      await tester.tap(deleteButton);
+      await tester.pump();
+      expect(find.text('Hapus data petugas?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+
+      final deletedRows = await tester.runAsync(
+        () => db.query('users', where: 'id = ?', whereArgs: [id]),
+      );
+      expect(deletedRows, isEmpty);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(
+        () => db.delete('users', where: 'id = ?', whereArgs: [id]),
+      );
+    }
   });
 }

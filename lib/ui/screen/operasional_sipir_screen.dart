@@ -25,6 +25,9 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
   String? _selectedBlokTujuan;
   String? _selectedSelTujuan;
   List<String> _listSelTersedia = [];
+  DateTime? _tanggalMasuk;
+  DateTime? _estimasiBebas;
+  bool _seumurHidup = false;
 
   @override
   void dispose() {
@@ -35,6 +38,82 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
   }
 
   String get _blokJaga => widget.loggedInUser['blok']?.toString() ?? 'Blok A';
+
+  Future<void> _pilihTanggalMasuk() async {
+    final hariIni = DateTime.now();
+    final tanggal = await showDatePicker(
+      context: context,
+      initialDate: _tanggalMasuk ?? hariIni,
+      firstDate: DateTime(1900),
+      lastDate: hariIni,
+      helpText: 'Pilih tanggal masuk',
+    );
+    if (tanggal != null) {
+      setState(() {
+        _tanggalMasuk = tanggal;
+        if (_estimasiBebas != null &&
+            _estimasiBebas!.isBefore(tanggal)) {
+          _estimasiBebas = null;
+        }
+      });
+    }
+  }
+
+  Future<void> _pilihTanggalBebas() async {
+    final tanggalMasuk = _tanggalMasuk;
+    if (tanggalMasuk == null) {
+      _showMessage('Pilih tanggal masuk terlebih dahulu.');
+      return;
+    }
+
+    final tanggal = await showDatePicker(
+      context: context,
+      initialDate: _estimasiBebas != null &&
+              !_estimasiBebas!.isBefore(tanggalMasuk)
+          ? _estimasiBebas!
+          : tanggalMasuk,
+      firstDate: tanggalMasuk,
+      lastDate: DateTime(2100),
+      helpText: 'Pilih estimasi tanggal bebas',
+    );
+    if (tanggal != null) {
+      setState(() => _estimasiBebas = tanggal);
+    }
+  }
+
+  Widget _buildDateField({
+    required String label,
+    required DateTime? value,
+    required VoidCallback onTap,
+    bool enabled = true,
+    String? hint,
+  }) {
+    final dateText = value == null
+        ? hint ?? 'Pilih tanggal'
+        : value.toIso8601String().substring(0, 10);
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+          suffixIcon: Icon(
+            Icons.calendar_month_rounded,
+            color: enabled ? const Color(0xFF0F766E) : Colors.grey,
+          ),
+        ),
+        child: Text(
+          dateText,
+          style: TextStyle(
+            color: enabled ? const Color(0xFF101828) : Colors.grey,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _simpanNarapidanaBaru() async {
     final nama = _namaNapiController.text.trim();
@@ -48,6 +127,19 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
       _showMessage('Nama, No. Registrasi, Blok, dan Sel wajib diisi/dipilih!');
       return;
     }
+    if (_tanggalMasuk == null) {
+      _showMessage('Tanggal masuk wajib dipilih.');
+      return;
+    }
+    if (!_seumurHidup && _estimasiBebas == null) {
+      _showMessage('Pilih estimasi tanggal bebas atau tandai seumur hidup.');
+      return;
+    }
+    if (_estimasiBebas != null &&
+        _estimasiBebas!.isBefore(_tanggalMasuk!)) {
+      _showMessage('Tanggal bebas tidak boleh sebelum tanggal masuk.');
+      return;
+    }
 
     try {
       await _controller.simpanNarapidanaBaru(
@@ -55,6 +147,8 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
         noReg: noReg,
         blokNama: _selectedBlokTujuan!,
         selNomor: _selectedSelTujuan!,
+        tanggalMasuk: _tanggalMasuk!,
+        estimasiBebas: _seumurHidup ? null : _estimasiBebas,
         keteranganInsiden: keteranganInsiden.isEmpty ? null : keteranganInsiden,
         nipPetugas: widget.loggedInUser['nip']?.toString() ?? 'SIPIR-01',
       );
@@ -74,6 +168,9 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
       _selectedBlokTujuan = null;
       _selectedSelTujuan = null;
       _listSelTersedia.clear();
+      _tanggalMasuk = null;
+      _estimasiBebas = null;
+      _seumurHidup = false;
     });
     _showMessage(
       keteranganInsiden.isEmpty
@@ -176,7 +273,7 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
         children: [
           _buildInfoSipir('Petugas Bertugas', '$namaPetugas (NIP: $nipPetugas)'),
           _buildInfoSipir('Blok Penjagaan', 'Menjaga khusus $_blokJaga'),
-          _buildInfoSipir('Sistem Akses', 'Database Lokal SQLite Terhubung'),
+          _buildInfoSipir('Pengelolaan', 'Penghuni dan catatan kejadian'),
         ],
       ),
     );
@@ -280,6 +377,42 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
+                ),
+                const SizedBox(height: 10),
+                _buildDateField(
+                  label: 'Tanggal Masuk',
+                  value: _tanggalMasuk,
+                  onTap: _pilihTanggalMasuk,
+                  hint: 'Wajib diisi',
+                ),
+                const SizedBox(height: 10),
+                Material(
+                  color: Colors.transparent,
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: _seumurHidup,
+                    title: const Text(
+                      'Hukuman seumur hidup',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    onChanged: (value) {
+                      setState(() {
+                        _seumurHidup = value ?? false;
+                        if (_seumurHidup) _estimasiBebas = null;
+                      });
+                    },
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                ),
+                _buildDateField(
+                  label: 'Estimasi Tanggal Bebas',
+                  value: _estimasiBebas,
+                  onTap: _pilihTanggalBebas,
+                  enabled: !_seumurHidup && _tanggalMasuk != null,
+                  hint: _seumurHidup
+                      ? 'Tidak berlaku untuk seumur hidup'
+                      : 'Wajib diisi',
                 ),
                 const SizedBox(height: 10),
 
@@ -388,7 +521,7 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
                     foregroundColor: Colors.white,
                     minimumSize: const Size(double.infinity, 38),
                   ),
-                  child: const Text('Simpan Napi ke Database'),
+                  child: const Text('Simpan narapidana'),
                 ),
               ],
             ),

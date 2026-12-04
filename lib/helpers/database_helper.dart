@@ -38,12 +38,13 @@ class DatabaseHelper {
 
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onConfigure: (db) => db.execute('PRAGMA busy_timeout = 5000'),
       onCreate: (db, version) async {
         await _createTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
+        await _migrateEstimasiBebas(db);
         await _createTables(db);
       },
       onOpen: (db) async {
@@ -72,7 +73,7 @@ class DatabaseHelper {
         blok TEXT NOT NULL,
         sel TEXT NOT NULL,
         tanggal_masuk TEXT NOT NULL,
-        estimasi_bebas TEXT NOT NULL,
+        estimasi_bebas TEXT,
         status TEXT NOT NULL
       )
     ''');
@@ -113,6 +114,37 @@ class DatabaseHelper {
         alamat TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _migrateEstimasiBebas(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(narapidana)');
+    final releaseDateColumn = columns.cast<Map<String, Object?>>().where(
+      (column) => column['name'] == 'estimasi_bebas',
+    );
+    if (releaseDateColumn.isEmpty || releaseDateColumn.first['notnull'] == 0) {
+      return;
+    }
+
+    await db.execute('ALTER TABLE narapidana RENAME TO narapidana_lama');
+    await db.execute('''
+      CREATE TABLE narapidana (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        no_reg TEXT UNIQUE NOT NULL,
+        nama TEXT NOT NULL,
+        blok TEXT NOT NULL,
+        sel TEXT NOT NULL,
+        tanggal_masuk TEXT NOT NULL,
+        estimasi_bebas TEXT,
+        status TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO narapidana
+        (id, no_reg, nama, blok, sel, tanggal_masuk, estimasi_bebas, status)
+      SELECT id, no_reg, nama, blok, sel, tanggal_masuk, estimasi_bebas, status
+      FROM narapidana_lama
+    ''');
+    await db.execute('DROP TABLE narapidana_lama');
   }
 
   Future<void> _ensureUserColumns(Database db) async {

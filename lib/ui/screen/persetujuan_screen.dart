@@ -14,6 +14,9 @@ class PersetujuanScreen extends StatefulWidget {
 
 class _PersetujuanScreenState extends State<PersetujuanScreen> {
   final PersetujuanController _controller = PersetujuanController();
+  final TextEditingController _hariRemisiController = TextEditingController();
+  final TextEditingController _bulanRemisiController = TextEditingController();
+  final TextEditingController _tahunRemisiController = TextEditingController();
 
   late final KepalaLapas _kalapas = KepalaLapas(
     nip: widget.loggedInUser['nip']?.toString() ?? '-',
@@ -33,6 +36,14 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
     _muatData();
   }
 
+  @override
+  void dispose() {
+    _hariRemisiController.dispose();
+    _bulanRemisiController.dispose();
+    _tahunRemisiController.dispose();
+    super.dispose();
+  }
+
   Future<void> _muatData() async {
     setState(() => _isLoading = true);
     final data = await _controller.muatUsulanDariDatabase();
@@ -47,23 +58,86 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
     }
   }
 
-  Future<void> _prosesSetujuiRemisi(Narapidana napi, int jumlahHari) async {
-    final sukses = await _controller.setujuiRemisi(
-      kalapas: _kalapas,
-      napi: napi,
-      jumlahHari: jumlahHari,
+  int? _parseKomponenRemisi(TextEditingController controller) {
+    final teks = controller.text.trim();
+    if (teks.isEmpty) return 0;
+
+    final jumlah = int.tryParse(teks);
+    if (jumlah == null || jumlah < 0) return null;
+    return jumlah;
+  }
+
+  Widget _fieldRemisi(String label, TextEditingController controller) {
+    return SizedBox(
+      width: 84,
+      child: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
     );
+  }
+
+  Future<void> _prosesSetujuiRemisi(Narapidana napi) async {
+    final hari = _parseKomponenRemisi(_hariRemisiController);
+    final bulan = _parseKomponenRemisi(_bulanRemisiController);
+    final tahun = _parseKomponenRemisi(_tahunRemisiController);
+    if (hari == null ||
+        bulan == null ||
+        tahun == null ||
+        (hari == 0 && bulan == 0 && tahun == 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Masukkan angka 0 atau lebih dan isi minimal satu komponen remisi.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final remisi = MasaRemisi(hari: hari, bulan: bulan, tahun: tahun);
+    bool sukses;
+    try {
+      sukses = await _controller.setujuiRemisi(
+        kalapas: _kalapas,
+        napi: napi,
+        remisi: remisi,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Gagal menerapkan remisi: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Jumlah remisi tidak sesuai masa tahanan tersisa.'),
+        ),
+      );
+      return;
+    }
 
     if (sukses && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '✓ Remisi $jumlahHari hari untuk ${napi.nama} berhasil disetujui di database oleh Kepala Lapas (${_kalapas.nama})!',
+            'Remisi ${remisi.label} untuk ${napi.nama} berhasil disetujui oleh ${_kalapas.nama}.',
           ),
           backgroundColor: const Color(0xFF0F766E),
         ),
       );
+      _hariRemisiController.clear();
+      _bulanRemisiController.clear();
+      _tahunRemisiController.clear();
       await _muatData();
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Remisi tidak dapat dihitung untuk hukuman seumur hidup.'),
+        ),
+      );
     }
   }
 
@@ -77,7 +151,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '✓ Pembebasan bersyarat ${napi.nama} berhasil disetujui dan diperbarui di database!',
+            'Pembebasan bersyarat ${napi.nama} berhasil disetujui.',
           ),
           backgroundColor: Colors.blue[800],
         ),
@@ -120,7 +194,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Daftar berisi narapidana aktif dari database. Persetujuan diproses sesuai tab. Otoritas: ${_kalapas.nama}.',
+                      'Tinjau dan proses hak narapidana sesuai kewenangan ${_kalapas.nama}.',
                       style: TextStyle(color: Colors.grey[600], fontSize: 13),
                     ),
                   ],
@@ -129,7 +203,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
               IconButton(
                 onPressed: _muatData,
                 icon: const Icon(Icons.refresh),
-                tooltip: 'Segarkan data dari database',
+                tooltip: 'refresh',
               ),
             ],
           ),
@@ -235,7 +309,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                             ),
                                           ),
                                           Text(
-                                            'Sisa: ${napi.sisaMasaTahanan()} hr',
+                                            'Sisa: ${napi.sisaMasaTahananLabel}',
                                             style: TextStyle(
                                               color: Colors.grey[600],
                                               fontSize: 11,
@@ -315,32 +389,83 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                 ),
                                 const Divider(height: 24),
 
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceAround,
-                                  children: [
-                                    if (_selectedTabIndex == 0) ...[
+                                if (_selectedTabIndex == 0) ...[
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    children: [
                                       _buildInfoVonisBox(
                                         'Sisa Masa Tahanan',
-                                        '${usulanAktif.sisaMasaTahanan()} hari',
+                                        usulanAktif.sisaMasaTahananLabel,
                                         Colors.grey[100]!,
                                         Colors.grey[800]!,
                                       ),
                                       _buildInfoVonisBox(
-                                        'Remisi',
-                                        '30 hari',
-                                        Colors.teal[50]!,
-                                        Colors.teal[800]!,
-                                      ),
-                                      _buildInfoVonisBox(
                                         'Estimasi Bebas',
-                                        usulanAktif.estimasiBebas
-                                            .toIso8601String()
-                                            .substring(0, 10),
+                                        usulanAktif.estimasiBebasLabel,
                                         Colors.blue[50]!,
                                         Colors.blue[800]!,
                                       ),
-                                    ] else ...[
+                                    ],
+                                  ),
+                                  const SizedBox(height: 18),
+                                  if (usulanAktif.estimasiBebas == null)
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.amber[50],
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Vonis seumur hidup tidak memiliki estimasi tanggal bebas untuk dihitung dengan remisi.',
+                                        style: TextStyle(
+                                          color: Color(0xFF92400E),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    )
+                                  else ...[
+                                    const Text(
+                                      'Atur jumlah remisi',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        _fieldRemisi(
+                                          'Hari',
+                                          _hariRemisiController,
+                                        ),
+                                        _fieldRemisi(
+                                          'Bulan',
+                                          _bulanRemisiController,
+                                        ),
+                                        _fieldRemisi(
+                                          'Tahun',
+                                          _tahunRemisiController,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Kolom boleh digabung; bagian yang kosong dihitung 0. Tanggal bebas disesuaikan setelah disetujui.',
+                                      style: TextStyle(
+                                        color: Colors.grey[600],
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ] else
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    children: [
                                       _buildInfoVonisBox(
                                         'Status saat ini',
                                         usulanAktif.status,
@@ -354,14 +479,13 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                         Colors.blue[800]!,
                                       ),
                                       _buildInfoVonisBox(
-                                        'Data napi',
-                                        'Tetap tersimpan',
+                                        'Masa tahanan',
+                                        usulanAktif.sisaMasaTahananLabel,
                                         Colors.teal[50]!,
                                         Colors.teal[800]!,
                                       ),
                                     ],
-                                  ],
-                                ),
+                                  ),
                                 const Spacer(),
 
                                 Row(
@@ -369,10 +493,12 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                   children: [
                                     if (_selectedTabIndex == 0)
                                       ElevatedButton(
-                                        onPressed: () => _prosesSetujuiRemisi(
-                                          usulanAktif,
-                                          30,
-                                        ),
+                                        onPressed:
+                                            usulanAktif.estimasiBebas == null
+                                            ? null
+                                            : () => _prosesSetujuiRemisi(
+                                                usulanAktif,
+                                              ),
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: const Color(
                                             0xFF0F766E,
@@ -380,7 +506,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                           foregroundColor: Colors.white,
                                         ),
                                         child: const Text(
-                                          'Setujui Remisi (30 hari)',
+                                          'Setujui Remisi',
                                         ),
                                       )
                                     else

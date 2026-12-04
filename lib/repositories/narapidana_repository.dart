@@ -78,8 +78,8 @@ class NarapidanaRepository {
     return _dbHelper.insertInsiden(insiden.toMap());
   }
 
-  /// Mengurangi estimasi tanggal bebas berdasarkan jumlah hari remisi
-  Future<void> kurangiEstimasiBebas(String noReg, int jumlahHari) async {
+  /// Mengurangi estimasi tanggal bebas berdasarkan masa remisi yang disetujui
+  Future<void> kurangiEstimasiBebas(String noReg, MasaRemisi remisi) async {
     final list = await getAllNarapidana();
     final napi = list.firstWhere(
       (n) => n.noRegistrasi == noReg,
@@ -87,7 +87,7 @@ class NarapidanaRepository {
           throw StateError('Narapidana dengan no_reg $noReg tidak ditemukan.'),
     );
 
-    napi.potongMasaTahanan(jumlahHari);
+    napi.potongMasaTahanan(remisi);
     await updateNarapidana(napi);
   }
 

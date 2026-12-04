@@ -3,7 +3,51 @@ import 'orang.dart';
 import 'sel.dart';
 import 'vonis.dart';
 
-/// Class Narapidana mewarisi (Inheritance) kelas Orang.
+class MasaRemisi {
+  MasaRemisi({this.hari = 0, this.bulan = 0, this.tahun = 0}) {
+    if (hari < 0 || bulan < 0 || tahun < 0) {
+      throw ArgumentError('Komponen remisi tidak boleh bernilai negatif.');
+    }
+    if (hari == 0 && bulan == 0 && tahun == 0) {
+      throw ArgumentError('Minimal satu komponen remisi harus lebih dari 0.');
+    }
+  }
+
+  final int hari;
+  final int bulan;
+  final int tahun;
+
+  String get label => [
+    if (tahun > 0) '$tahun tahun',
+    if (bulan > 0) '$bulan bulan',
+    if (hari > 0) '$hari hari',
+  ].join(' ');
+
+  DateTime kurangiDari(DateTime tanggal) {
+    final jumlahBulan = tahun * 12 + bulan;
+    final tanggalSetelahBulan = jumlahBulan == 0
+        ? tanggal
+        : _kurangiBulan(tanggal, jumlahBulan);
+    return tanggalSetelahBulan.subtract(Duration(days: hari));
+  }
+
+  DateTime _kurangiBulan(DateTime tanggal, int jumlahBulan) {
+    final targetBulan = DateTime(tanggal.year, tanggal.month - jumlahBulan, 1);
+    final hariTerakhir = DateTime(
+      targetBulan.year,
+      targetBulan.month + 1,
+      0,
+    ).day;
+
+    return DateTime(
+      targetBulan.year,
+      targetBulan.month,
+      tanggal.day.clamp(1, hariTerakhir),
+    );
+  }
+}
+
+/// Narapidana mewarisi identitas dasar dari kelas Orang.
 class Narapidana extends Orang {
   final int? id;
   final String noRegistrasi;
@@ -11,7 +55,7 @@ class Narapidana extends Orang {
   String blok;
   String selNomor;
   final DateTime tanggalMasuk;
-  DateTime estimasiBebas;
+  DateTime? estimasiBebas;
   Sel? _sel;
   final List<Vonis> _daftarVonis = [];
 
@@ -24,12 +68,13 @@ class Narapidana extends Orang {
     required this.status,
     this.blok = 'Blok A',
     this.selNomor = 'A-01',
-    DateTime? tanggalMasuk,
-    DateTime? estimasiBebas,
+    required this.tanggalMasuk,
+    required this.estimasiBebas,
     Sel? sel,
-  }) : tanggalMasuk = tanggalMasuk ?? DateTime.now(),
-       estimasiBebas = estimasiBebas ?? DateTime(2028, 1, 1),
-       super(nik, nama, tanggalLahir ?? DateTime(1990, 1, 1)) {
+  }) : super(nik, nama, tanggalLahir ?? DateTime(1990, 1, 1)) {
+    if (estimasiBebas != null && estimasiBebas!.isBefore(tanggalMasuk)) {
+      throw ArgumentError('Estimasi bebas tidak boleh sebelum tanggal masuk.');
+    }
     if (sel != null) sel.masukkan(this);
   }
 
@@ -48,23 +93,44 @@ class Narapidana extends Orang {
     selNomor = sel?.nomor ?? '';
   }
 
-  int sisaMasaTahanan() {
+  int? sisaMasaTahanan() {
+    final tanggalBebas = estimasiBebas;
+    if (tanggalBebas == null) return null;
+
     final totalHari = _daftarVonis.fold(
       0,
       (total, vonis) => total + vonis.lamaHukuman,
     );
     if (totalHari == 0) {
-      // Hitung selisih dari tanggal hari ini ke estimasi bebas
-      final diff = estimasiBebas.difference(DateTime.now()).inDays;
+      final diff = tanggalBebas.difference(DateTime.now()).inDays;
       return diff > 0 ? diff : 0;
     }
     return totalHari;
   }
 
-  /// Memotong masa tahanan (remisi)
-  void potongMasaTahanan(int hari) {
-    if (hari <= 0) return;
-    estimasiBebas = estimasiBebas.subtract(Duration(days: hari));
+  String get estimasiBebasLabel {
+    final tanggalBebas = estimasiBebas;
+    return tanggalBebas == null
+        ? 'Seumur hidup'
+        : tanggalBebas.toIso8601String().substring(0, 10);
+  }
+
+  String get sisaMasaTahananLabel {
+    final sisaHari = sisaMasaTahanan();
+    return sisaHari == null ? 'Seumur hidup' : '$sisaHari hari';
+  }
+
+  void potongMasaTahanan(MasaRemisi remisi) {
+    final tanggalBebas = estimasiBebas;
+    if (tanggalBebas == null) {
+      throw StateError('Remisi tanggal tidak tersedia untuk vonis seumur hidup.');
+    }
+
+    final tanggalBaru = remisi.kurangiDari(tanggalBebas);
+    if (tanggalBaru.isBefore(tanggalMasuk)) {
+      throw StateError('Jumlah remisi melebihi masa tahanan yang tercatat.');
+    }
+    estimasiBebas = tanggalBaru;
   }
 
   @override
@@ -75,25 +141,14 @@ class Narapidana extends Orang {
   /// Konversi dari Map SQLite ke Objek Narapidana
   factory Narapidana.fromMap(Map<String, Object?> map) {
     final tglMasukStr = map['tanggal_masuk']?.toString();
+    if (tglMasukStr == null || tglMasukStr.isEmpty) {
+      throw const FormatException('Tanggal masuk belum tercatat.');
+    }
+    final tglMasuk = DateTime.parse(tglMasukStr);
     final tglBebasStr = map['estimasi_bebas']?.toString();
-
-    DateTime tglMasuk;
-    try {
-      tglMasuk = tglMasukStr != null
-          ? DateTime.parse(tglMasukStr)
-          : DateTime.now();
-    } catch (_) {
-      tglMasuk = DateTime.now();
-    }
-
-    DateTime tglBebas;
-    try {
-      tglBebas = tglBebasStr != null
-          ? DateTime.parse(tglBebasStr)
-          : DateTime(2028, 1, 1);
-    } catch (_) {
-      tglBebas = DateTime(2028, 1, 1);
-    }
+    final tglBebas = tglBebasStr == null || tglBebasStr.isEmpty
+        ? null
+        : DateTime.parse(tglBebasStr);
 
     return Narapidana(
       id: map['id'] as int?,
@@ -117,7 +172,7 @@ class Narapidana extends Orang {
       'blok': blok,
       'sel': selNomor,
       'tanggal_masuk': tanggalMasuk.toIso8601String().substring(0, 10),
-      'estimasi_bebas': estimasiBebas.toIso8601String().substring(0, 10),
+      'estimasi_bebas': estimasiBebas?.toIso8601String().substring(0, 10),
       'status': status,
     };
   }

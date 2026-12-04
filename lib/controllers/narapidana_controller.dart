@@ -23,7 +23,8 @@ class NarapidanaController {
     required String noReg,
     required String blokNama,
     required String selNomor,
-    DateTime? estimasiBebas,
+    required DateTime tanggalMasuk,
+    required DateTime? estimasiBebas,
     String? keteranganInsiden,
     String? nipPetugas,
   }) async {
@@ -32,6 +33,7 @@ class NarapidanaController {
       noReg: noReg,
       blokNama: blokNama,
       selNomor: selNomor,
+      tanggalMasuk: tanggalMasuk,
       estimasiBebas: estimasiBebas,
       keteranganInsiden: keteranganInsiden,
       nipPetugas: nipPetugas,
@@ -47,7 +49,8 @@ class NarapidanaController {
     required String nama,
     required String blok,
     required String sel,
-    required DateTime estimasiBebas,
+    required DateTime tanggalMasuk,
+    required DateTime? estimasiBebas,
     Insiden? insidenTerpilih,
     String? keteranganInsiden,
   }) {
@@ -59,7 +62,7 @@ class NarapidanaController {
       status: dataLama.status,
       blok: blok,
       selNomor: sel,
-      tanggalMasuk: dataLama.tanggalMasuk,
+      tanggalMasuk: tanggalMasuk,
       estimasiBebas: estimasiBebas,
     );
     final insiden = insidenTerpilih == null

@@ -32,11 +32,15 @@ class NarapidanaService {
     required String noReg,
     required String blokNama,
     required String selNomor,
-    DateTime? estimasiBebas,
+    required DateTime tanggalMasuk,
+    required DateTime? estimasiBebas,
     String? keteranganInsiden,
     String? nipPetugas,
   }) async {
     if (nama.trim().isEmpty || noReg.trim().isEmpty) return false;
+    if (estimasiBebas != null && estimasiBebas.isBefore(tanggalMasuk)) {
+      throw ArgumentError('Estimasi bebas tidak boleh sebelum tanggal masuk.');
+    }
 
     // Cek batas kapasitas maksimum di database
     final jumlahPenghuni = await _blokRepo.getJumlahNapiByBlok(blokNama);
@@ -60,9 +64,8 @@ class NarapidanaService {
       status: 'Aktif',
       blok: blokNama,
       selNomor: selNomor,
-      tanggalMasuk: DateTime.now(),
-      estimasiBebas:
-          estimasiBebas ?? DateTime.now().add(const Duration(days: 730)),
+      tanggalMasuk: tanggalMasuk,
+      estimasiBebas: estimasiBebas,
     );
 
     await _napiRepo.insertNarapidanaWithInsiden(
@@ -77,14 +80,16 @@ class NarapidanaService {
   Future<bool> prosesRemisiOlehKalapas({
     required KepalaLapas kalapas,
     required Narapidana napi,
-    required int jumlahHari,
+    required MasaRemisi remisi,
   }) async {
+    if (napi.estimasiBebas == null) return false;
+
     // 1. Eksekusi method OOP Kepala Lapas
-    final disetujui = kalapas.setujuiRemisi(napi.nama, jumlahHari);
+    final disetujui = kalapas.setujuiRemisi(napi.nama, remisi);
     if (!disetujui) return false;
 
     // 2. Potong estimasi bebas di model dan database
-    await _napiRepo.kurangiEstimasiBebas(napi.noRegistrasi, jumlahHari);
+    await _napiRepo.kurangiEstimasiBebas(napi.noRegistrasi, remisi);
     return true;
   }
 

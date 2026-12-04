@@ -21,7 +21,8 @@ class LapasService {
     required String noReg,
     required String blokNama,
     required String selNomor,
-    DateTime? estimasiBebas,
+    required DateTime tanggalMasuk,
+    required DateTime? estimasiBebas,
     String? keteranganInsiden,
     String? nipPetugas,
   }) {
@@ -30,6 +31,7 @@ class LapasService {
       noReg: noReg,
       blokNama: blokNama,
       selNomor: selNomor,
+      tanggalMasuk: tanggalMasuk,
       estimasiBebas: estimasiBebas,
       keteranganInsiden: keteranganInsiden,
       nipPetugas: nipPetugas,
@@ -39,12 +41,12 @@ class LapasService {
   Future<bool> setujuiRemisiNarapidana({
     required KepalaLapas kalapas,
     required Narapidana napi,
-    required int jumlahHari,
+    required MasaRemisi remisi,
   }) {
     return _napiService.prosesRemisiOlehKalapas(
       kalapas: kalapas,
       napi: napi,
-      jumlahHari: jumlahHari,
+      remisi: remisi,
     );
   }
 

@@ -21,12 +21,12 @@ class PersetujuanController {
   Future<bool> setujuiRemisi({
     required KepalaLapas kalapas,
     required Narapidana napi,
-    required int jumlahHari,
+    required MasaRemisi remisi,
   }) async {
     return _napiService.prosesRemisiOlehKalapas(
       kalapas: kalapas,
       napi: napi,
-      jumlahHari: jumlahHari,
+      remisi: remisi,
     );
   }
 

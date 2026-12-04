@@ -25,12 +25,12 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
     final noRegController = TextEditingController(
       text: existingNapi.noRegistrasi,
     );
-    final estimasiBebasController = TextEditingController(
-      text: existingNapi.estimasiBebas.toIso8601String().substring(0, 10),
-    );
     final insidenController = TextEditingController();
     Insiden? selectedInsiden;
 
+    DateTime tanggalMasuk = existingNapi.tanggalMasuk;
+    DateTime? estimasiBebas = existingNapi.estimasiBebas;
+    bool seumurHidup = estimasiBebas == null;
     String? selectedBlok = existingNapi.blok;
     String? selectedSel = existingNapi.selNomor;
     final listBlokFuture = _blokController.muatSemuaBlok();
@@ -171,13 +171,67 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                           },
                         ),
                         const SizedBox(height: 12),
-                        TextField(
-                          controller: estimasiBebasController,
-                          decoration: const InputDecoration(
-                            labelText: 'Estimasi Bebas (YYYY-MM-DD)',
-                            border: OutlineInputBorder(),
-                            isDense: true,
+                        _buildDateField(
+                          label: 'Tanggal Masuk',
+                          value: tanggalMasuk,
+                          onTap: () async {
+                            final selectedDate = await _showDatePicker(
+                              context,
+                              currentDate: tanggalMasuk,
+                              firstDate: DateTime(1900),
+                              lastDate: DateTime.now(),
+                              helpText: 'Pilih tanggal masuk',
+                            );
+                            if (selectedDate != null) {
+                              setDialogState(() {
+                                tanggalMasuk = selectedDate;
+                                if (estimasiBebas != null &&
+                                    estimasiBebas!.isBefore(selectedDate)) {
+                                  estimasiBebas = null;
+                                }
+                              });
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          value: seumurHidup,
+                          title: const Text(
+                            'Hukuman seumur hidup',
+                            style: TextStyle(fontSize: 13),
                           ),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (value) {
+                            setDialogState(() {
+                              seumurHidup = value ?? false;
+                              if (seumurHidup) estimasiBebas = null;
+                            });
+                          },
+                        ),
+                        _buildDateField(
+                          label: 'Estimasi Tanggal Bebas',
+                          value: estimasiBebas,
+                          enabled: !seumurHidup,
+                          hint: seumurHidup
+                              ? 'Tidak berlaku untuk seumur hidup'
+                              : 'Pilih tanggal',
+                          onTap: () async {
+                            final selectedDate = await _showDatePicker(
+                              context,
+                              currentDate: estimasiBebas,
+                              firstDate: tanggalMasuk,
+                              lastDate: DateTime(2100),
+                              helpText: 'Pilih estimasi tanggal bebas',
+                            );
+                            if (selectedDate != null) {
+                              setDialogState(() {
+                                estimasiBebas = selectedDate;
+                                seumurHidup = false;
+                              });
+                            }
+                          },
                         ),
                         ...[
                           const SizedBox(height: 16),
@@ -304,11 +358,13 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                         return;
                       }
 
-                      if (!_isValidDate(estimasiBebasController.text.trim())) {
+                      if (!seumurHidup &&
+                          (estimasiBebas == null ||
+                              estimasiBebas!.isBefore(tanggalMasuk))) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                              'Estimasi bebas harus menggunakan format YYYY-MM-DD.',
+                              'Tanggal bebas harus sama atau sesudah tanggal masuk.',
                             ),
                           ),
                         );
@@ -328,17 +384,14 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                         return;
                       }
 
-                      final estimasiBebas = DateTime.parse(
-                        estimasiBebasController.text.trim(),
-                      );
-
                       try {
                         await _napiController.perbaruiDataNarapidana(
                           dataLama: existingNapi,
                           nama: namaController.text.trim(),
                           blok: selectedBlok!,
                           sel: selectedSel!,
-                          estimasiBebas: estimasiBebas,
+                          tanggalMasuk: tanggalMasuk,
+                          estimasiBebas: seumurHidup ? null : estimasiBebas,
                           insidenTerpilih: selectedInsiden,
                           keteranganInsiden: keteranganInsiden,
                         );
@@ -381,15 +434,58 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
     } finally {
       namaController.dispose();
       noRegController.dispose();
-      estimasiBebasController.dispose();
       insidenController.dispose();
     }
   }
 
-  bool _isValidDate(String value) {
-    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return false;
-    final date = DateTime.tryParse(value);
-    return date != null && date.toIso8601String().substring(0, 10) == value;
+  Future<DateTime?> _showDatePicker(
+    BuildContext context, {
+    required DateTime? currentDate,
+    required DateTime firstDate,
+    required DateTime lastDate,
+    required String helpText,
+  }) {
+    var initialDate = currentDate ?? firstDate;
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+    return showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: helpText,
+    );
+  }
+
+  Widget _buildDateField({
+    required String label,
+    required DateTime? value,
+    required VoidCallback onTap,
+    bool enabled = true,
+    String? hint,
+  }) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+          suffixIcon: Icon(
+            Icons.calendar_month_rounded,
+            color: enabled ? const Color(0xFF0F766E) : Colors.grey,
+          ),
+        ),
+        child: Text(
+          value?.toIso8601String().substring(0, 10) ?? hint ?? 'Pilih tanggal',
+          style: TextStyle(
+            color: enabled ? const Color(0xFF101828) : Colors.grey,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
   }
 
   // Fungsi Konfirmasi Hapus Narapidana
@@ -543,7 +639,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
         ),
         SizedBox(height: 4),
         Text(
-          'Kelola identitas, penempatan, dan masa tahanan secara langsung dari database.',
+          'Kelola identitas, penempatan, dan masa tahanan narapidana.',
           style: TextStyle(color: Colors.grey, fontSize: 13),
         ),
       ],
@@ -592,7 +688,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
     final blok = napi.blok;
     final sel = napi.selNomor;
     final masuk = napi.tanggalMasuk.toIso8601String().substring(0, 10);
-    final bebas = napi.estimasiBebas.toIso8601String().substring(0, 10);
+    final bebas = napi.estimasiBebasLabel;
     final status = napi.status;
 
     return Container(
