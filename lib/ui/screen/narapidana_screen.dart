@@ -17,32 +17,26 @@ class NarapidanaScreen extends StatefulWidget {
 class _NarapidanaScreenState extends State<NarapidanaScreen> {
   final NarapidanaController _napiController = NarapidanaController();
   final BlokController _blokController = BlokController();
-  Future<void> _tampilkanFormNarapidana(
-    BuildContext context, {
-    Narapidana? existingNapi,
-  }) async {
-    final isEdit = existingNapi != null;
-
-    final namaController = TextEditingController(
-      text: existingNapi?.nama ?? '',
-    );
+  Future<void> _tampilkanFormEditNarapidana(
+    BuildContext context,
+    Narapidana existingNapi,
+  ) async {
+    final namaController = TextEditingController(text: existingNapi.nama);
     final noRegController = TextEditingController(
-      text: existingNapi?.noRegistrasi ?? '',
+      text: existingNapi.noRegistrasi,
     );
     final estimasiBebasController = TextEditingController(
-      text:
-          existingNapi?.estimasiBebas.toIso8601String().substring(0, 10) ??
-          '2028-01-01',
+      text: existingNapi.estimasiBebas.toIso8601String().substring(0, 10),
     );
     final insidenController = TextEditingController();
     Insiden? selectedInsiden;
 
-    String? selectedBlok = existingNapi?.blok;
-    String? selectedSel = existingNapi?.selNomor;
+    String? selectedBlok = existingNapi.blok;
+    String? selectedSel = existingNapi.selNomor;
     final listBlokFuture = _blokController.muatSemuaBlok();
-    final listInsidenFuture = isEdit
-        ? _napiController.muatInsiden(existingNapi.noRegistrasi)
-        : Future.value(<Insiden>[]);
+    final listInsidenFuture = _napiController.muatInsiden(
+      existingNapi.noRegistrasi,
+    );
 
     try {
       await showDialog<void>(
@@ -51,9 +45,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
           return StatefulBuilder(
             builder: (context, setDialogState) {
               return AlertDialog(
-                title: Text(
-                  isEdit ? 'Edit Data Narapidana' : 'Tambah Narapidana Baru',
-                ),
+                title: const Text('Edit Data Narapidana'),
                 content: SingleChildScrollView(
                   child: SizedBox(
                     width: 400,
@@ -71,8 +63,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: noRegController,
-                          enabled:
-                              !isEdit, // No registrasi tidak boleh diubah saat edit agar relasi aman
+                          enabled: false,
                           decoration: const InputDecoration(
                             labelText: 'No. Registrasi',
                             border: OutlineInputBorder(),
@@ -188,7 +179,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                             isDense: true,
                           ),
                         ),
-                        if (isEdit) ...[
+                        ...[
                           const SizedBox(height: 16),
                           const Align(
                             alignment: Alignment.centerLeft,
@@ -342,25 +333,15 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                       );
 
                       try {
-                        if (isEdit) {
-                          await _napiController.perbaruiDataNarapidana(
-                            dataLama: existingNapi,
-                            nama: namaController.text.trim(),
-                            blok: selectedBlok!,
-                            sel: selectedSel!,
-                            estimasiBebas: estimasiBebas,
-                            insidenTerpilih: selectedInsiden,
-                            keteranganInsiden: keteranganInsiden,
-                          );
-                        } else {
-                          await _napiController.daftarkanNarapidana(
-                            nama: namaController.text.trim(),
-                            noReg: noRegController.text.trim(),
-                            blokNama: selectedBlok!,
-                            selNomor: selectedSel!,
-                            estimasiBebas: estimasiBebas,
-                          );
-                        }
+                        await _napiController.perbaruiDataNarapidana(
+                          dataLama: existingNapi,
+                          nama: namaController.text.trim(),
+                          blok: selectedBlok!,
+                          sel: selectedSel!,
+                          estimasiBebas: estimasiBebas,
+                          insidenTerpilih: selectedInsiden,
+                          keteranganInsiden: keteranganInsiden,
+                        );
                       } catch (error, stackTrace) {
                         debugPrint(
                           'Gagal menyimpan data narapidana atau insiden: $error\n$stackTrace',
@@ -382,16 +363,14 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            isEdit
-                                ? selectedInsiden == null
-                                      ? 'Berhasil memperbarui data narapidana!'
-                                      : 'Data narapidana dan insiden berhasil diperbarui!'
-                                : 'Berhasil menambahkan narapidana baru!',
+                            selectedInsiden == null
+                                ? 'Berhasil memperbarui data narapidana!'
+                                : 'Data narapidana dan insiden berhasil diperbarui!',
                           ),
                         ),
                       );
                     },
-                    child: Text(isEdit ? 'Simpan Perubahan' : 'Tambah'),
+                    child: const Text('Simpan Perubahan'),
                   ),
                 ],
               );
@@ -471,7 +450,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeader(context),
+          _buildHeader(),
           const SizedBox(height: 24),
           Expanded(
             child: Container(
@@ -515,7 +494,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(20),
                                     child: Text(
-                                      'Belum ada data narapidana. Klik tombol "Tambah Narapidana" di atas.',
+                                      'Belum ada data narapidana.',
                                       style: TextStyle(
                                         color: Colors.grey[500],
                                         fontSize: 13,
@@ -545,55 +524,29 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const title = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'SIMLAPAS / Data Narapidana',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Data narapidana',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF101828),
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Kelola identitas, penempatan, dan masa tahanan secara langsung dari database.',
-              style: TextStyle(color: Colors.grey, fontSize: 13),
-            ),
-          ],
-        );
-        final addButton = ElevatedButton.icon(
-          onPressed: () => _tampilkanFormNarapidana(context),
-          icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah Narapidana'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0F766E),
-            foregroundColor: Colors.white,
+  Widget _buildHeader() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'SIMLAPAS / Data Narapidana',
+          style: TextStyle(color: Colors.grey, fontSize: 12),
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Data narapidana',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF101828),
           ),
-        );
-
-        if (constraints.maxWidth < 700) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [title, const SizedBox(height: 12), addButton],
-          );
-        }
-        return Row(
-          children: [
-            const Expanded(child: title),
-            addButton,
-          ],
-        );
-      },
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Kelola identitas, penempatan, dan masa tahanan secara langsung dari database.',
+          style: TextStyle(color: Colors.grey, fontSize: 13),
+        ),
+      ],
     );
   }
 
@@ -703,35 +656,39 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
           // Bagian Tombol Aksi (Detail, Edit, Hapus)
           Expanded(
             flex: 2,
-            child: Row(
-              children: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (context) =>
-                            DetailNarapidanaScreen(narapidana: napi),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Detail',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF0F766E)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (context) =>
+                              DetailNarapidanaScreen(narapidana: napi),
+                        ),
+                      );
+                    },
+                    child: const Text(
+                      'Detail',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF0F766E)),
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 16, color: Colors.blue),
-                  onPressed: () =>
-                      _tampilkanFormNarapidana(context, existingNapi: napi),
-                  tooltip: 'Edit',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                  onPressed: () => _konfirmasiHapus(context, id, nama),
-                  tooltip: 'Hapus',
-                ),
-              ],
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 16, color: Colors.blue),
+                    onPressed: () =>
+                        _tampilkanFormEditNarapidana(context, napi),
+                    tooltip: 'Edit',
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete, size: 16, color: Colors.red),
+                    onPressed: () => _konfirmasiHapus(context, id, nama),
+                    tooltip: 'Hapus',
+                  ),
+                ],
+              ),
             ),
           ),
         ],

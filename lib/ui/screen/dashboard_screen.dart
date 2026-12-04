@@ -72,28 +72,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'SIMLAPAS / Ringkasan',
-                            style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Ringkasan operasional',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF101828),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'SIMLAPAS / Ringkasan',
+                              style: TextStyle(color: Colors.grey[600], fontSize: 12),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Statistik riil dari database SQLite (OOP Clean Architecture).',
-                            style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                          ),
-                        ],
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Ringkasan operasional',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF101828),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Statistik riil dari database SQLite (OOP Clean Architecture).',
+                              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                            ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         onPressed: _refresh,
@@ -268,17 +270,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-            ),
-            const SizedBox(width: 8),
-            Text(label, style: TextStyle(color: Colors.grey[700], fontSize: 13)),
-          ],
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(color: Colors.grey[700], fontSize: 13),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         Text(
           value,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),

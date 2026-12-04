@@ -1,13 +1,19 @@
 // file: lib/controllers/blok_controller.dart
 import '../model/block.dart';
+import '../model/narapidana.dart';
 import '../repositories/blok_repository.dart';
+import '../repositories/narapidana_repository.dart';
 
-/// Controller: Menjembatani BlokSelScreen dengan BlokRepository dan SQLite.
+/// Controller: Menjembatani BlokSelScreen dengan BlokRepository & NarapidanaRepository.
 class BlokController {
   final BlokRepository _blokRepo;
+  final NarapidanaRepository _napiRepo;
 
-  BlokController({BlokRepository? blokRepo})
-      : _blokRepo = blokRepo ?? BlokRepository();
+  BlokController({
+    BlokRepository? blokRepo,
+    NarapidanaRepository? napiRepo,
+  })  : _blokRepo = blokRepo ?? BlokRepository(),
+        _napiRepo = napiRepo ?? NarapidanaRepository();
 
   Future<List<Blok>> muatSemuaBlok() {
     return _blokRepo.getAllBlok();
@@ -30,5 +36,9 @@ class BlokController {
 
   Future<int> hitungPenghuniBlok(String namaBlok) {
     return _blokRepo.getJumlahNapiByBlok(namaBlok);
+  }
+
+  Future<List<Narapidana>> muatNarapidanaByBlok(String namaBlok) {
+    return _napiRepo.getNarapidanaByBlok(namaBlok);
   }
 }

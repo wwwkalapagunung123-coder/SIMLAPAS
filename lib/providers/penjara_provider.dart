@@ -3,7 +3,7 @@ import '../model/penjara.dart';
 import '../repositories/penjara_repository.dart';
 
 class PenjaraProvider with ChangeNotifier {
-  Penjara _lapas = PenjaraRepository.getDummyData();
+  Penjara _lapas = Penjara(nama: 'Lapas (Belum Diatur)', alamat: '-');
   bool _isLoading = false;
 
   Penjara get lapas => _lapas;

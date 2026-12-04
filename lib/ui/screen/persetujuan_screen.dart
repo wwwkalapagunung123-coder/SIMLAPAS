@@ -4,7 +4,9 @@ import '../../model/kepala_sipir.dart';
 import '../../model/narapidana.dart';
 
 class PersetujuanScreen extends StatefulWidget {
-  const PersetujuanScreen({super.key});
+  const PersetujuanScreen({super.key, this.loggedInUser = const {}});
+
+  final Map<String, Object?> loggedInUser;
 
   @override
   State<PersetujuanScreen> createState() => _PersetujuanScreenState();
@@ -13,11 +15,11 @@ class PersetujuanScreen extends StatefulWidget {
 class _PersetujuanScreenState extends State<PersetujuanScreen> {
   final PersetujuanController _controller = PersetujuanController();
 
-  final KepalaLapas _kalapas = KepalaLapas(
-    nip: '197508122000031001',
-    nama: 'Maya Pramesti, Bc.IP., S.H.',
-    periodeJabatan: '2024 - 2029',
-    unitKerja: 'Lapas Kelas IIA Suryatama',
+  late final KepalaLapas _kalapas = KepalaLapas(
+    nip: widget.loggedInUser['nip']?.toString() ?? '-',
+    nama: widget.loggedInUser['nama']?.toString() ?? 'Kepala Lapas',
+    periodeJabatan: '-',
+    unitKerja: 'Lapas',
   );
 
   int _selectedTabIndex = 0;
@@ -61,7 +63,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
           backgroundColor: const Color(0xFF0F766E),
         ),
       );
-      _muatData();
+      await _muatData();
     }
   }
 
@@ -80,7 +82,7 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
           backgroundColor: Colors.blue[800],
         ),
       );
-      _muatData();
+      await _muatData();
     }
   }
 
@@ -99,28 +101,30 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SIMLAPAS / Persetujuan',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Persetujuan Kepala Lapas',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF101828),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SIMLAPAS / Persetujuan',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Data bersumber langsung dari database SQLite. Otoritas: ${_kalapas.nama}.',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Persetujuan Kepala Lapas',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF101828),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Daftar berisi narapidana aktif dari database. Persetujuan diproses sesuai tab. Otoritas: ${_kalapas.nama}.',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 onPressed: _muatData,
@@ -136,7 +140,10 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
             children: [
               _buildTabButton('Usulan Remisi (${_daftarNapi.length})', 0),
               const SizedBox(width: 12),
-              _buildTabButton('Pembebasan Bersyarat', 1),
+              _buildTabButton(
+                'Pembebasan Bersyarat (${_daftarNapi.length})',
+                1,
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -146,10 +153,10 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _daftarNapi.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
-                      'Tidak ada narapidana aktif di database yang memerlukan peninjauan.',
-                      style: TextStyle(color: Colors.grey),
+                      'Tidak ada narapidana aktif untuk ${_selectedTabIndex == 0 ? 'usulan remisi' : 'usulan pembebasan bersyarat'}.',
+                      style: const TextStyle(color: Colors.grey),
                     ),
                   )
                 : Row(
@@ -264,9 +271,9 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text(
-                                      'Tinjauan Keputusan (OOP KepalaLapas)',
-                                      style: TextStyle(
+                                    Text(
+                                      'Tinjauan ${_selectedTabIndex == 0 ? 'Usulan Remisi' : 'Usulan Pembebasan Bersyarat'}',
+                                      style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
                                       ),
@@ -312,56 +319,83 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceAround,
                                   children: [
-                                    _buildInfoVonisBox(
-                                      'Sisa Masa Tahanan',
-                                      '${usulanAktif.sisaMasaTahanan()} hari',
-                                      Colors.grey[100]!,
-                                      Colors.grey[800]!,
-                                    ),
-                                    _buildInfoVonisBox(
-                                      'Opsi Remisi',
-                                      '30 hari',
-                                      Colors.teal[50]!,
-                                      Colors.teal[800]!,
-                                    ),
-                                    _buildInfoVonisBox(
-                                      'Estimasi Bebas',
-                                      usulanAktif.estimasiBebas
-                                          .toIso8601String()
-                                          .substring(0, 10),
-                                      Colors.blue[50]!,
-                                      Colors.blue[800]!,
-                                    ),
+                                    if (_selectedTabIndex == 0) ...[
+                                      _buildInfoVonisBox(
+                                        'Sisa Masa Tahanan',
+                                        '${usulanAktif.sisaMasaTahanan()} hari',
+                                        Colors.grey[100]!,
+                                        Colors.grey[800]!,
+                                      ),
+                                      _buildInfoVonisBox(
+                                        'Remisi',
+                                        '30 hari',
+                                        Colors.teal[50]!,
+                                        Colors.teal[800]!,
+                                      ),
+                                      _buildInfoVonisBox(
+                                        'Estimasi Bebas',
+                                        usulanAktif.estimasiBebas
+                                            .toIso8601String()
+                                            .substring(0, 10),
+                                        Colors.blue[50]!,
+                                        Colors.blue[800]!,
+                                      ),
+                                    ] else ...[
+                                      _buildInfoVonisBox(
+                                        'Status saat ini',
+                                        usulanAktif.status,
+                                        Colors.grey[100]!,
+                                        Colors.grey[800]!,
+                                      ),
+                                      _buildInfoVonisBox(
+                                        'Jika disetujui',
+                                        'Bebas Bersyarat',
+                                        Colors.blue[50]!,
+                                        Colors.blue[800]!,
+                                      ),
+                                      _buildInfoVonisBox(
+                                        'Data napi',
+                                        'Tetap tersimpan',
+                                        Colors.teal[50]!,
+                                        Colors.teal[800]!,
+                                      ),
+                                    ],
                                   ],
                                 ),
                                 const Spacer(),
 
-                                // Tombol Aksi Persetujuan (Eksekusi Method OOP)
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
-                                    OutlinedButton(
-                                      onPressed: () =>
-                                          _prosesSetujuiPembebasan(usulanAktif),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: Colors.blue[800],
-                                      ),
-                                      child: const Text('Bebas bersyarat'),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    ElevatedButton(
-                                      onPressed: () =>
-                                          _prosesSetujuiRemisi(usulanAktif, 30),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF0F766E,
+                                    if (_selectedTabIndex == 0)
+                                      ElevatedButton(
+                                        onPressed: () => _prosesSetujuiRemisi(
+                                          usulanAktif,
+                                          30,
                                         ),
-                                        foregroundColor: Colors.white,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xFF0F766E,
+                                          ),
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        child: const Text(
+                                          'Setujui Remisi (30 hari)',
+                                        ),
+                                      )
+                                    else
+                                      OutlinedButton(
+                                        onPressed: () =>
+                                            _prosesSetujuiPembebasan(
+                                              usulanAktif,
+                                            ),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: Colors.blue[800],
+                                        ),
+                                        child: const Text(
+                                          'Setujui Pembebasan Bersyarat',
+                                        ),
                                       ),
-                                      child: const Text(
-                                        '✓ Setujui remisi (30 hr)',
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ],

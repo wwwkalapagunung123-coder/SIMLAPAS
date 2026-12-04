@@ -13,13 +13,9 @@ import 'screen/login_screen.dart';
 class MainLayout extends StatefulWidget {
   const MainLayout({
     super.key,
-    this.namaUser = 'Maya Pramesti',
-    this.jabatanUser = 'Kepala Lapas',
-    this.loggedInUser = const {
-      'nama': 'Maya Pramesti',
-      'nip': '-',
-      'blok': 'Blok A',
-    },
+    this.namaUser = 'Pengguna',
+    this.jabatanUser = '-',
+    this.loggedInUser = const {},
   });
 
   final String namaUser;
@@ -51,7 +47,7 @@ class _MainLayoutState extends State<MainLayout> {
     const PetugasScreen(),
     OperasionalSipirScreen(loggedInUser: widget.loggedInUser),
     const KunjunganScreen(),
-    const PersetujuanScreen(),
+    PersetujuanScreen(loggedInUser: widget.loggedInUser),
     const LaporanScreen(),
   ];
 
@@ -188,7 +184,6 @@ class _MainLayoutState extends State<MainLayout> {
             fontSize: 14,
           ),
         ),
-        trailing: index == 6 ? const _MenuBadge(label: '5') : null,
         selected: isSelected,
         onTap: () {
           _navigateTo(index);
@@ -306,27 +301,6 @@ class _MainLayoutState extends State<MainLayout> {
     return ColoredBox(
       color: const Color(0xFFF8F9FA),
       child: _pages[_selectedIndex],
-    );
-  }
-}
-
-class _MenuBadge extends StatelessWidget {
-  const _MenuBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.teal,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(color: Colors.white, fontSize: 11),
-      ),
     );
   }
 }
