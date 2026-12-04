@@ -51,13 +51,12 @@ class MasaRemisi {
 class Narapidana extends Orang {
   final int? id;
   final String noRegistrasi;
-  String status; // 'Aktif', 'Bebas', 'Tahanan', 'Narapidana'
-  String blok;
-  String selNomor;
+  String _status; // 'Aktif', 'Bebas', 'Tahanan', 'Narapidana'
+  final String _blok;
+  String _selNomor;
   final DateTime tanggalMasuk;
-  DateTime? estimasiBebas;
+  Vonis _vonis;
   Sel? _sel;
-  final List<Vonis> _daftarVonis = [];
 
   Narapidana({
     this.id,
@@ -65,24 +64,39 @@ class Narapidana extends Orang {
     required String nama,
     DateTime? tanggalLahir,
     required this.noRegistrasi,
-    required this.status,
-    this.blok = 'Blok A',
-    this.selNomor = 'A-01',
+    required String status,
+    String blok = 'Blok A',
+    String selNomor = 'A-01',
     required this.tanggalMasuk,
-    required this.estimasiBebas,
+    required DateTime? estimasiBebas,
     Sel? sel,
-  }) : super(nik, nama, tanggalLahir ?? DateTime(1990, 1, 1)) {
-    if (estimasiBebas != null && estimasiBebas!.isBefore(tanggalMasuk)) {
+  }) : _status = status,
+       _blok = blok,
+       _selNomor = selNomor,
+       _vonis = Vonis.dariRentang(
+         noPerkara: noRegistrasi,
+         tanggalMulai: tanggalMasuk,
+         tanggalBebas: estimasiBebas,
+       ),
+       super(nik, nama, tanggalLahir ?? DateTime(1990, 1, 1)) {
+    if (estimasiBebas != null && estimasiBebas.isBefore(tanggalMasuk)) {
       throw ArgumentError('Estimasi bebas tidak boleh sebelum tanggal masuk.');
     }
     if (sel != null) sel.masukkan(this);
   }
 
+  String get status => _status;
+  String get blok => _blok;
+  String get selNomor => _selNomor;
+  Vonis get vonis => _vonis;
+  DateTime? get estimasiBebas => _vonis.tanggalBebas();
   Sel? get sel => _sel;
-  List<Vonis> get daftarVonis => List.unmodifiable(_daftarVonis);
 
-  void tambahVonis(Vonis vonis) {
-    _daftarVonis.add(vonis);
+  void ubahStatus(String statusBaru) {
+    if (statusBaru.trim().isEmpty) {
+      throw ArgumentError('Status narapidana tidak boleh kosong.');
+    }
+    _status = statusBaru.trim();
   }
 
   bool pindahSel(Sel selBaru) => selBaru.masukkan(this);
@@ -90,22 +104,15 @@ class Narapidana extends Orang {
   /// Dipanggil oleh Sel saat relasi penghuni berubah.
   void perbaruiSel(Sel? sel) {
     _sel = sel;
-    selNomor = sel?.nomor ?? '';
+    _selNomor = sel?.nomor ?? '';
   }
 
   int? sisaMasaTahanan() {
     final tanggalBebas = estimasiBebas;
     if (tanggalBebas == null) return null;
 
-    final totalHari = _daftarVonis.fold(
-      0,
-      (total, vonis) => total + vonis.lamaHukuman,
-    );
-    if (totalHari == 0) {
-      final diff = tanggalBebas.difference(DateTime.now()).inDays;
-      return diff > 0 ? diff : 0;
-    }
-    return totalHari;
+    final diff = tanggalBebas.difference(DateTime.now()).inDays;
+    return diff > 0 ? diff : 0;
   }
 
   String get estimasiBebasLabel {
@@ -130,12 +137,17 @@ class Narapidana extends Orang {
     if (tanggalBaru.isBefore(tanggalMasuk)) {
       throw StateError('Jumlah remisi melebihi masa tahanan yang tercatat.');
     }
-    estimasiBebas = tanggalBaru;
+    _vonis = Vonis.dariRentang(
+      noPerkara: _vonis.noPerkara,
+      jenisKejahatan: _vonis.jenisKejahatan,
+      tanggalMulai: _vonis.tanggalMulai,
+      tanggalBebas: tanggalBaru,
+    );
   }
 
   @override
   String info() {
-    return 'Napi: ${getNama()} [Reg: $noRegistrasi] - Blok/Sel: $blok/$selNomor - Status: $status';
+    return 'Napi: ${getNama()} [Reg: $noRegistrasi] - Blok/Sel: $_blok/$_selNomor - Status: $_status';
   }
 
   /// Konversi dari Map SQLite ke Objek Narapidana
@@ -169,11 +181,11 @@ class Narapidana extends Orang {
       if (id != null) 'id': id,
       'no_reg': noRegistrasi,
       'nama': nama,
-      'blok': blok,
-      'sel': selNomor,
+      'blok': _blok,
+      'sel': _selNomor,
       'tanggal_masuk': tanggalMasuk.toIso8601String().substring(0, 10),
       'estimasi_bebas': estimasiBebas?.toIso8601String().substring(0, 10),
-      'status': status,
+      'status': _status,
     };
   }
 }

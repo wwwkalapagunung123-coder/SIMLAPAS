@@ -1,5 +1,7 @@
 import 'package:aplikasi_lapas/model/narapidana.dart';
+import 'package:aplikasi_lapas/model/kunjungan.dart';
 import 'package:aplikasi_lapas/model/sel.dart';
+import 'package:aplikasi_lapas/model/vonis.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Narapidana _narapidana(String noReg) => Narapidana(
@@ -117,5 +119,49 @@ void main() {
       MasaRemisi(tahun: 1, bulan: 2, hari: 10).label,
       '1 tahun 2 bulan 10 hari',
     );
+  });
+  test('vonis derives the release date and supports life sentences', () {
+    final vonis = Vonis.dariRentang(
+      noPerkara: 'PRK-1',
+      tanggalMulai: DateTime(2024, 1, 1),
+      tanggalBebas: DateTime(2024, 3, 1),
+    );
+    expect(vonis.lamaHukuman, 60);
+    expect(vonis.tanggalBebas(), DateTime(2024, 3, 1));
+
+    final seumurHidup = Vonis.dariRentang(
+      noPerkara: 'PRK-2',
+      tanggalMulai: DateTime(2024, 1, 1),
+      tanggalBebas: null,
+    );
+    expect(seumurHidup.isSeumurHidup, isTrue);
+    expect(seumurHidup.tanggalBebas(), isNull);
+  });
+
+  test('prisoner status changes only through ubahStatus', () {
+    final napi = _narapidana('REG-STATUS');
+
+    napi.ubahStatus('Bebas Bersyarat');
+
+    expect(napi.status, 'Bebas Bersyarat');
+    expect(() => napi.ubahStatus('  '), throwsArgumentError);
+    expect(napi.vonis.tanggalBebas(), napi.estimasiBebas);
+  });
+
+  test('visit state changes only through its methods', () {
+    final kunjungan = Kunjungan(
+      namaPengunjung: 'Budi',
+      hubungan: 'Kakak',
+      noRegNarapidana: 'REG-1',
+      namaNarapidana: 'Narapidana Uji',
+      waktu: '2024-01-01 09:00',
+    );
+
+    kunjungan.mulai();
+    expect(kunjungan.status, 'Berlangsung');
+    expect(kunjungan.jadwalkan(''), isFalse);
+    expect(kunjungan.waktu, '2024-01-01 09:00');
+    kunjungan.selesaikan();
+    expect(kunjungan.status, 'Selesai');
   });
 }

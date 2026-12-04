@@ -1,10 +1,10 @@
-// file: lib/models/penjara.dart
+// file: lib/model/penjara.dart
 import 'block.dart';
 import 'narapidana.dart';
 import 'laporan.dart';
 
 class Penjara implements Laporan {
-  String nama;
+  final String nama;
   final String alamat;
   final List<Blok> _daftarBlok = [];
 

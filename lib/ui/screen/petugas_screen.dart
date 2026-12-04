@@ -464,6 +464,13 @@ class _PetugasScreenState extends State<PetugasScreen> {
           'NIP: $nip · Jabatan: $jabatan',
           style: TextStyle(color: Colors.grey[600], fontSize: 11),
         ),
+        const SizedBox(height: 2),
+        Text(
+          petugas.getDeskripsiTugas(),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: Colors.grey[500], fontSize: 11),
+        ),
       ],
     );
     final penugasan = Text(

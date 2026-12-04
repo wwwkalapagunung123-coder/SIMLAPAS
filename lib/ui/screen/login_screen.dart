@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
 
 import '../main_layout.dart';
 import '../../controllers/login_controller.dart';
@@ -243,12 +242,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   messenger.showSnackBar(
                     SnackBar(
                       content: Text(
-                        error is StateError &&
-                                error.message == 'NIP sudah terdaftar.'
-                            ? 'NIP sudah terdaftar.'
-                            : error is DatabaseException &&
-                                  error.isUniqueConstraintError()
-                            ? 'NIP sudah terdaftar.'
+                        error is StateError
+                            ? error.message
                             : 'Gagal menyimpan akun: $error',
                       ),
                       backgroundColor: Colors.red,

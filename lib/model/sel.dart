@@ -1,8 +1,8 @@
-// file: lib/models/sel.dart
+// file: lib/model/sel.dart
 import 'narapidana.dart';
 
 class Sel {
-  String nomor;
+  final String nomor;
   final int kapasitas;
   final List<Narapidana> _penghuni = [];
 

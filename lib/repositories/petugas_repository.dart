@@ -1,4 +1,6 @@
 // file: lib/repositories/petugas_repository.dart
+import 'package:sqflite/sqflite.dart';
+
 import '../helpers/database_helper.dart';
 import '../model/petugas.dart';
 
@@ -30,13 +32,20 @@ class PetugasRepository {
     required String role,
     String? blok,
   }) async {
-    return _dbHelper.registerUser(
-      nama: nama,
-      nip: nip,
-      password: password,
-      role: role,
-      blok: blok,
-    );
+    try {
+      return await _dbHelper.registerUser(
+        nama: nama,
+        nip: nip,
+        password: password,
+        role: role,
+        blok: blok,
+      );
+    } on DatabaseException catch (error) {
+      if (error.isUniqueConstraintError()) {
+        throw StateError('NIP sudah terdaftar.');
+      }
+      rethrow;
+    }
   }
 
   /// Memperbarui informasi petugas
