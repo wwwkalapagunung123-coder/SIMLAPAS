@@ -19,26 +19,16 @@ abstract class Petugas extends Orang {
     this.id,
     required String nip,
     required String nama,
-    required String jabatan,
-    double gaji = 0.0,
-    required String shift,
-    String blokJaga = '-',
-    String? selJaga,
-    String statusTugas = 'Tidak Bertugas',
+    required this._jabatan,
+    this._gaji = 0.0,
+    required this._shift,
+    this._blokJaga = '-',
+    this._selJaga,
+    this._statusTugas = 'Tidak Bertugas',
     String? nik,
     DateTime? tanggalLahir,
-  })  : _nip = nip,
-        _jabatan = jabatan,
-        _gaji = gaji,
-        _shift = shift,
-        _blokJaga = blokJaga,
-        _selJaga = selJaga,
-        _statusTugas = statusTugas,
-        super(
-          nik ?? nip,
-          nama,
-          tanggalLahir ?? DateTime(1985, 1, 1),
-        );
+  }) : _nip = nip,
+       super(nik ?? nip, nama, tanggalLahir ?? DateTime(1985, 1, 1));
 
   String get nip => _nip;
   String get jabatan => _jabatan;
@@ -56,8 +46,7 @@ abstract class Petugas extends Orang {
   @override
   String info() => 'Petugas: $nama (NIP: $_nip) - Jabatan: $_jabatan';
 
-  bool get isBertugas =>
-      _blokJaga.trim().isNotEmpty && _blokJaga.trim() != '-';
+  bool get isBertugas => _blokJaga.trim().isNotEmpty && _blokJaga.trim() != '-';
 
   String get labelPenugasan {
     if (!isBertugas) return '-';
@@ -140,7 +129,7 @@ abstract class Petugas extends Orang {
       'nip': nip,
       'role': jabatan,
       'blok': labelPenugasan,
-      if (password != null) 'password': password,
+      'password': ?password,
     };
   }
 }

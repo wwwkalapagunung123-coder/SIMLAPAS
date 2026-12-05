@@ -12,22 +12,22 @@ class KepalaLapas extends Petugas {
     required super.nip,
     required super.nama,
     super.gaji = 12000000.0,
-    required String periodeJabatan,
-    required String unitKerja,
+    required this._periodeJabatan,
+    required this._unitKerja,
     super.shift = 'Reguler',
     super.blokJaga = 'Seluruh',
     super.selJaga,
     super.statusTugas = 'Bertugas',
-  })  : _periodeJabatan = periodeJabatan,
-        _unitKerja = unitKerja,
-        super(jabatan: 'Kepala Lapas');
+  }) : super(jabatan: 'Kepala Lapas');
 
   String get periodeJabatan => _periodeJabatan;
   String get unitKerja => _unitKerja;
 
   @override
   void lakukanTugas() {
-    developer.log('Kepala Lapas $nama memimpin evaluasi operasional dan persetujuan hak integrasi.');
+    developer.log(
+      'Kepala Lapas $nama memimpin evaluasi operasional dan persetujuan hak integrasi.',
+    );
   }
 
   @override

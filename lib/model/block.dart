@@ -12,12 +12,11 @@ class Blok {
 
   Blok({
     this.id,
-    required String kode,
-    required String tingkatKeamanan,
+    required this._kode,
+    required this._tingkatKeamanan,
     this.kapasitasSel = 8,
     this.maksPenghuni = 48,
-  }) : _kode = kode,
-       _tingkatKeamanan = tingkatKeamanan {
+  }) {
     buatDaftarSel(kapasitasSel);
   }
 

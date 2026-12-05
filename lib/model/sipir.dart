@@ -17,9 +17,8 @@ class Sipir extends Petugas {
     super.blokJaga = '-',
     super.selJaga,
     super.statusTugas = 'Tidak Bertugas',
-    Blok? blokObjek,
-  })  : _blokObjek = blokObjek,
-        super(jabatan: 'Sipir');
+    this._blokObjek,
+  }) : super(jabatan: 'Sipir');
 
   Blok? get blokObjek => _blokObjek;
 
@@ -32,7 +31,9 @@ class Sipir extends Petugas {
 
   @override
   void lakukanTugas() {
-    developer.log('Sipir $nama sedang melaksanakan patroli keliling blok $blokJaga.');
+    developer.log(
+      'Sipir $nama sedang melaksanakan patroli keliling blok $blokJaga.',
+    );
   }
 
   @override
