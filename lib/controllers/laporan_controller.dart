@@ -17,4 +17,17 @@ class LaporanController {
   Future<Map<String, dynamic>> muatRingkasanLaporan() async {
     return _operasionalService.hitungStatistikLapas();
   }
+
+  /// Mengambil profil nama & alamat Lapas dari database
+  Future<Map<String, String>> muatProfilPenjara() async {
+    return _operasionalService.ambilProfilPenjara();
+  }
+
+  /// Menyimpan profil nama & alamat Lapas ke database
+  Future<void> simpanProfilPenjara({
+    required String nama,
+    required String alamat,
+  }) async {
+    await _operasionalService.simpanProfilPenjara(nama: nama, alamat: alamat);
+  }
 }

@@ -21,6 +21,8 @@ class OperasionalSipirController {
     required String noReg,
     required String blokNama,
     required String selNomor,
+    required DateTime tanggalMasuk,
+    required DateTime? estimasiBebas,
     String? keteranganInsiden,
     String? nipPetugas,
   }) {
@@ -29,6 +31,8 @@ class OperasionalSipirController {
       noReg: noReg,
       blokNama: blokNama,
       selNomor: selNomor,
+      tanggalMasuk: tanggalMasuk,
+      estimasiBebas: estimasiBebas,
       keteranganInsiden: keteranganInsiden,
       nipPetugas: nipPetugas,
     );

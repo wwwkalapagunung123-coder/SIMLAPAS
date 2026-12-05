@@ -7,6 +7,8 @@ Narapidana _narapidana(String noReg) => Narapidana(
   nama: 'Narapidana Uji',
   noRegistrasi: noReg,
   status: 'Aktif',
+  tanggalMasuk: DateTime(2024, 1, 1),
+  estimasiBebas: DateTime(2026, 1, 1),
 );
 
 void main() {
@@ -57,5 +59,63 @@ void main() {
     expect(sel.penghuni, isEmpty);
     expect(napi.sel, isNull);
     expect(napi.selNomor, isEmpty);
+  });
+
+  test(
+    'life sentence has no estimated release date when saved and restored',
+    () {
+      final napi = Narapidana(
+        nik: 'REG-LIFE',
+        nama: 'Narapidana Seumur Hidup',
+        noRegistrasi: 'REG-LIFE',
+        status: 'Aktif',
+        tanggalMasuk: DateTime(2024, 1, 1),
+        estimasiBebas: null,
+      );
+
+      final restored = Narapidana.fromMap(napi.toMap());
+
+      expect(restored.estimasiBebas, isNull);
+      expect(restored.estimasiBebasLabel, 'Seumur hidup');
+      expect(restored.sisaMasaTahanan(), isNull);
+    },
+  );
+
+  test('remission subtracts calendar months and clamps month-end dates', () {
+    final napi = Narapidana(
+      nik: 'REG-REMISI',
+      nama: 'Narapidana Remisi',
+      noRegistrasi: 'REG-REMISI',
+      status: 'Aktif',
+      tanggalMasuk: DateTime(2024, 1, 1),
+      estimasiBebas: DateTime(2026, 3, 31),
+    );
+
+    napi.potongMasaTahanan(MasaRemisi(bulan: 1));
+
+    expect(napi.estimasiBebas, DateTime(2026, 2, 28));
+  });
+
+  test('remission combines days, months, and years', () {
+    final tanggalBebas = DateTime(2028, 2, 29);
+
+    expect(
+      MasaRemisi(hari: 10).kurangiDari(tanggalBebas),
+      DateTime(2028, 2, 19),
+    );
+    expect(
+      MasaRemisi(tahun: 1).kurangiDari(tanggalBebas),
+      DateTime(2027, 2, 28),
+    );
+    expect(
+      MasaRemisi(tahun: 1, bulan: 2, hari: 10).kurangiDari(
+        DateTime(2028, 1, 1),
+      ),
+      DateTime(2026, 10, 22),
+    );
+    expect(
+      MasaRemisi(tahun: 1, bulan: 2, hari: 10).label,
+      '1 tahun 2 bulan 10 hari',
+    );
   });
 }

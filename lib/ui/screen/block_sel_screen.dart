@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../controllers/blok_controller.dart';
-import '../../helpers/database_helper.dart';
+import '../../model/block.dart';
+import '../../model/narapidana.dart';
 
 class BlokSelScreen extends StatefulWidget {
   const BlokSelScreen({super.key});
@@ -221,8 +222,8 @@ class _BlokSelScreenState extends State<BlokSelScreen> {
   }
 
   Widget _buildBlockList() {
-    return FutureBuilder<List<Map<String, Object?>>>(
-      future: DatabaseHelper.instance.getAllBlok(),
+    return FutureBuilder<List<Blok>>(
+      future: _blokController.muatSemuaBlok(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -240,21 +241,21 @@ class _BlokSelScreenState extends State<BlokSelScreen> {
           );
         }
 
-        selectedBlok ??= listBlok.first['nama_blok']?.toString();
+        selectedBlok ??= listBlok.first.kode;
 
         return ListView.builder(
           scrollDirection: Axis.horizontal,
           itemCount: listBlok.length,
           itemBuilder: (context, index) {
             final blok = listBlok[index];
-            final namaBlok = blok['nama_blok']?.toString() ?? '';
-            final maks = int.tryParse(blok['maks_penghuni'].toString()) ?? 48;
-            final jmlSel = int.tryParse(blok['kapasitas_sel'].toString()) ?? 8;
-            final keamanan = blok['tingkat_keamanan']?.toString() ?? 'Menengah';
+            final namaBlok = blok.kode;
+            final maks = blok.maksPenghuni;
+            final jmlSel = blok.kapasitasSel;
+            final keamanan = blok.tingkatKeamanan;
             final isSelected = selectedBlok == namaBlok;
 
             return FutureBuilder<int>(
-              future: DatabaseHelper.instance.getJumlahNapiByBlok(namaBlok),
+              future: _blokController.hitungPenghuniBlok(namaBlok),
               builder: (context, napiSnapshot) {
                 final jumlahNapi = napiSnapshot.data ?? 0;
                 final persentase = maks > 0
@@ -338,8 +339,8 @@ class _BlokSelScreenState extends State<BlokSelScreen> {
       ),
       child: selectedBlok == null
           ? const Center(child: Text('Pilih salah satu blok di atas.'))
-          : FutureBuilder<List<Map<String, Object?>>>(
-              future: DatabaseHelper.instance.getNarapidanaByBlok(
+          : FutureBuilder<List<Narapidana>>(
+              future: _blokController.muatNarapidanaByBlok(
                 selectedBlok!,
               ),
               builder: (context, snapshot) {
@@ -384,14 +385,14 @@ class _BlokSelScreenState extends State<BlokSelScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                napi['nama']?.toString() ?? '',
+                                napi.nama,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
                                 ),
                               ),
                               Text(
-                                'No. Reg: ${napi['no_reg']}',
+                                'No. Reg: ${napi.noRegistrasi}',
                                 style: TextStyle(
                                   color: Colors.grey[600],
                                   fontSize: 11,
@@ -409,7 +410,7 @@ class _BlokSelScreenState extends State<BlokSelScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'Sel: ${napi['sel']}',
+                              'Sel: ${napi.selNomor}',
                               style: TextStyle(
                                 color: Colors.teal[800],
                                 fontWeight: FontWeight.bold,

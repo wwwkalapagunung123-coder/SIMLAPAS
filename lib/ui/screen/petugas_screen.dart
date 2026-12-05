@@ -234,6 +234,55 @@ class _PetugasScreenState extends State<PetugasScreen> {
     );
   }
 
+  Future<void> _konfirmasiHapusPetugas(Petugas petugas) async {
+    final id = petugas.id;
+    if (id == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus data petugas?'),
+        content: Text(
+          'Data ${petugas.nama} (${petugas.nip}) akan dihapus dan akun tidak dapat digunakan untuk masuk.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red[700]),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || shouldDelete != true) return;
+
+    try {
+      final jumlahTerhapus = await _petugasController.hapusPetugas(id);
+      if (!mounted) return;
+      if (jumlahTerhapus == 0) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Data petugas tidak ditemukan.')),
+        );
+        return;
+      }
+      setState(() {});
+      messenger.showSnackBar(
+        SnackBar(content: Text('Data ${petugas.nama} berhasil dihapus.')),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Gagal menghapus petugas: $error\n$stackTrace');
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal menghapus data petugas.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -241,31 +290,26 @@ class _PetugasScreenState extends State<PetugasScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SIMLAPAS / Petugas',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Petugas',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF101828),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Kelola petugas, jabatan, dan penugasan blok sesuai kewenangan.',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                  ),
-                ],
+              Text(
+                'SIMLAPAS / Petugas',
+                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Petugas',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF101828),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Kelola petugas, jabatan, dan penugasan blok sesuai kewenangan.',
+                style: TextStyle(color: Colors.grey[600], fontSize: 13),
               ),
             ],
           ),
@@ -408,6 +452,56 @@ class _PetugasScreenState extends State<PetugasScreen> {
     String status,
   ) {
     final bool isBertugas = status == 'Bertugas';
+    final petugasInfo = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'NIP: $nip · Jabatan: $jabatan',
+          style: TextStyle(color: Colors.grey[600], fontSize: 11),
+        ),
+      ],
+    );
+    final penugasan = Text(
+      'Shift: $shift (Penugasan: $blok)',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+    );
+    final statusBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isBertugas ? Colors.teal[50] : Colors.grey[200],
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: isBertugas ? Colors.teal[800] : Colors.grey[700],
+          fontWeight: FontWeight.bold,
+          fontSize: 11,
+        ),
+      ),
+    );
+    final editButton = IconButton(
+      icon: const Icon(Icons.edit, size: 18, color: Color(0xFF0F766E)),
+      onPressed: () => _tampilkanFormEditPetugas(context, petugas),
+      tooltip: 'Edit Penugasan Blok & Sel',
+    );
+    final deleteButton = IconButton(
+      key: ValueKey('hapus-petugas-${petugas.id}'),
+      icon: const Icon(
+        Icons.delete_outline_rounded,
+        size: 18,
+        color: Colors.red,
+      ),
+      onPressed: () => _konfirmasiHapusPetugas(petugas),
+      tooltip: 'Hapus petugas',
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -417,61 +511,39 @@ class _PetugasScreenState extends State<PetugasScreen> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.grey[200]!),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 700) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                petugasInfo,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: penugasan),
+                    const SizedBox(width: 6),
+                    statusBadge,
+                    editButton,
+                    deleteButton,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'NIP: $nip · Jabatan: $jabatan',
-                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-              ),
-            ],
-          ),
-          Row(
+              ],
+            );
+          }
+
+          return Row(
             children: [
-              Text(
-                'Shift: $shift (Penugasan: $blok)',
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
-              ),
+              Expanded(child: petugasInfo),
               const SizedBox(width: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isBertugas ? Colors.teal[50] : Colors.grey[200],
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    color: isBertugas ? Colors.teal[800] : Colors.grey[700],
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(
-                  Icons.edit,
-                  size: 18,
-                  color: Color(0xFF0F766E),
-                ),
-                onPressed: () => _tampilkanFormEditPetugas(context, petugas),
-                tooltip: 'Edit Penugasan Blok & Sel',
-              ),
+              Flexible(child: penugasan),
+              const SizedBox(width: 12),
+              statusBadge,
+              editButton,
+              deleteButton,
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }

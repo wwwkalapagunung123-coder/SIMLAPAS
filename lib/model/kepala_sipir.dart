@@ -1,6 +1,7 @@
 // file: lib/model/kepala_sipir.dart
 import 'dart:developer' as developer;
 import 'petugas.dart';
+import 'narapidana.dart';
 
 /// Subclass KepalaLapas mewarisi Petugas
 class KepalaLapas extends Petugas {
@@ -34,10 +35,9 @@ class KepalaLapas extends Petugas {
   String getDeskripsiTugas() =>
       'Memimpin lapas, mengambil keputusan remisi, pembebasan bersyarat, dan pengawasan manajerial.';
 
-  bool setujuiRemisi(String namaNarapidana, int hari) {
-    if (hari <= 0) return false;
+  bool setujuiRemisi(String namaNarapidana, MasaRemisi remisi) {
     developer.log(
-      'Kepala Lapas $nama menyetujui remisi $hari hari untuk $namaNarapidana.',
+      'Kepala Lapas $nama menyetujui remisi ${remisi.label} untuk $namaNarapidana.',
     );
     return true;
   }

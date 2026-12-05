@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
@@ -7,13 +9,17 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:aplikasi_lapas/helpers/database_helper.dart';
 import 'package:aplikasi_lapas/main.dart';
+import 'package:aplikasi_lapas/controllers/laporan_controller.dart';
 import 'package:aplikasi_lapas/controllers/narapidana_controller.dart';
 import 'package:aplikasi_lapas/model/narapidana.dart';
+import 'package:aplikasi_lapas/services/docx_report_exporter.dart';
 import 'package:aplikasi_lapas/ui/screen/block_sel_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/detail_narapidana_screen.dart';
+import 'package:aplikasi_lapas/ui/screen/laporan_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/narapidana_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/operasional_sipir_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/petugas_screen.dart';
+import 'package:aplikasi_lapas/ui/screen/persetujuan_screen.dart';
 
 late Directory _testDatabaseDirectory;
 
@@ -177,6 +183,63 @@ void main() {
     );
   });
 
+  test('Word report exporter creates a readable DOCX package', () {
+    final bytes = DocxReportExporter().createReport(
+      title: 'Laporan & Pengawasan',
+      lapasName: 'Lapas <Utama>',
+      address: 'Jl. Merdeka',
+      reportDate: '2026-12-03',
+      description: 'Ringkasan & kondisi lapas',
+      notes: 'Catatan uji',
+      activeInmates: 5,
+      totalCapacity: 20,
+      occupancy: '25%',
+      staffOnDuty: 2,
+      totalStaff: 4,
+      releasedInmates: [
+        {'nama': 'Napi Uji', 'noReg': 'REG-001', 'status': 'Bebas Bersyarat'},
+      ],
+    );
+
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final document = archive.findFile('word/document.xml');
+    expect(archive.findFile('[Content_Types].xml'), isNotNull);
+    expect(document, isNotNull);
+    final xml = utf8.decode(document!.readBytes()!);
+    expect(xml, contains('Laporan &amp; Pengawasan'));
+    expect(xml, contains('Lapas &lt;Utama&gt;'));
+    expect(xml, contains('Ringkasan &amp; kondisi lapas'));
+    expect(xml, contains('Narapidana aktif'));
+    expect(xml, contains('Napi Uji'));
+    expect(xml, contains('Bebas Bersyarat'));
+    expect(RegExp('<w:tbl>').allMatches(xml), hasLength(2));
+    expect(xml, contains('<w:tblHeader w:val="true"/>'));
+  });
+
+  testWidgets('report screen and metadata dialog fit a short window', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: LaporanScreen())),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Edit & unduh Word'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit laporan sebelum diunduh'), findsOneWidget);
+    expect(find.text('Deskripsi laporan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login form fits a mobile viewport', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -229,8 +292,109 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Ringkasan operasional'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('remisi and conditional-release actions are separate', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final suffix = DateTime.now().microsecondsSinceEpoch.toString();
+    final noReg = 'PERSETUJUAN-$suffix';
+    await tester.runAsync(
+      () => DatabaseHelper.instance.insertNarapidana({
+        'no_reg': noReg,
+        'nama': 'Napi Persetujuan',
+        'blok': 'Blok Uji',
+        'sel': 'U-01',
+        'tanggal_masuk': '2026-01-01',
+        'estimasi_bebas': '2028-01-01',
+        'status': 'Aktif',
+      }),
+    );
+
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: PersetujuanScreen())),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+
+      expect(find.text('Setujui Remisi'), findsOneWidget);
+      expect(find.text('Setujui Pembebasan Bersyarat'), findsNothing);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Hari'), '10');
+      await tester.enterText(find.widgetWithText(TextField, 'Bulan'), '2');
+      await tester.enterText(find.widgetWithText(TextField, 'Tahun'), '1');
+      await tester.tap(find.text('Setujui Remisi'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+
+      final napiSetelahRemisi = await tester.runAsync(() async {
+        final rows = await DatabaseHelper.instance.getAllNarapidana();
+        return rows.singleWhere((row) => row['no_reg'] == noReg);
+      });
+      expect(napiSetelahRemisi?['estimasi_bebas'], '2026-10-22');
+
+      await tester.tap(find.text('Pembebasan Bersyarat (1)'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      expect(find.text('Setujui Pembebasan Bersyarat'), findsOneWidget);
+      expect(find.text('Setujui Remisi'), findsNothing);
+
+      await tester.tap(find.text('Setujui Pembebasan Bersyarat'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+
+      final savedNapi = await tester.runAsync(() async {
+        final rows = await DatabaseHelper.instance.getAllNarapidana();
+        return rows.singleWhere((row) => row['no_reg'] == noReg);
+      });
+      expect(savedNapi?['status'], 'Bebas Bersyarat');
+      final reportStats = await tester.runAsync(
+        () => LaporanController().muatRingkasanLaporan(),
+      );
+      expect(reportStats?['totalNapiDibebaskan'], 1);
+      final daftarDibebaskan =
+          reportStats?['daftarNapiDibebaskan'] as List<Map<String, Object?>>?;
+      expect(daftarDibebaskan?.single['nama'], 'Napi Persetujuan');
+
+      final laporan = await tester.runAsync(
+        () => LaporanController().buatLaporanResmi(),
+      );
+      expect(laporan, contains('Narapidana dibebaskan: 1 orang.'));
+
+      await tester.tap(find.byTooltip('refresh'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      expect(
+        find.text(
+          'Tidak ada narapidana aktif untuk usulan pembebasan bersyarat.',
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        final db = await DatabaseHelper.instance.database;
+        await db.delete('narapidana', where: 'no_reg = ?', whereArgs: [noReg]);
+      });
+    }
   });
 
   test('database supports prisoner, block, and incident records', () async {
@@ -289,6 +453,7 @@ void main() {
       final db = await DatabaseHelper.instance.database;
       final suffix = DateTime.now().microsecondsSinceEpoch.toString();
       final noReg = 'LAYER-$suffix';
+      final noRegSeumurHidup = 'LAYER-LIFE-$suffix';
       final namaBlok = 'Blok LAYER-$suffix';
       final estimasiBebas = DateTime(2027, 1, 1);
 
@@ -307,6 +472,7 @@ void main() {
             noReg: noReg,
             blokNama: namaBlok,
             selNomor: '$namaBlok-01',
+            tanggalMasuk: DateTime(2025, 1, 1),
             estimasiBebas: estimasiBebas,
           ),
           isTrue,
@@ -315,8 +481,26 @@ void main() {
         final napi = (await controller.muatNarapidanaByBlok(namaBlok)).single;
         expect(napi.noRegistrasi, noReg);
         expect(napi.estimasiBebas, estimasiBebas);
+
+        await controller.daftarkanNarapidana(
+          nama: 'Narapidana Seumur Hidup',
+          noReg: noRegSeumurHidup,
+          blokNama: namaBlok,
+          selNomor: '$namaBlok-02',
+          tanggalMasuk: DateTime(2025, 1, 1),
+          estimasiBebas: null,
+        );
+        final napiSeumurHidup = (await controller.muatSemuaNarapidana())
+            .singleWhere((item) => item.noRegistrasi == noRegSeumurHidup);
+        expect(napiSeumurHidup.estimasiBebas, isNull);
+        expect(napiSeumurHidup.estimasiBebasLabel, 'Seumur hidup');
       } finally {
         await db.delete('narapidana', where: 'no_reg = ?', whereArgs: [noReg]);
+        await db.delete(
+          'narapidana',
+          where: 'no_reg = ?',
+          whereArgs: [noRegSeumurHidup],
+        );
         await db.delete('blok', where: 'nama_blok = ?', whereArgs: [namaBlok]);
       }
     },
@@ -364,6 +548,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: NarapidanaScreen())),
       );
+      expect(find.text('Tambah Narapidana'), findsNothing);
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
@@ -457,10 +642,10 @@ void main() {
           nama: 'Nama Narapidana Uji',
           noRegistrasi: 'TEST-DETAIL',
           status: 'Aktif',
+          tanggalMasuk: DateTime(2024, 1, 1),
+          estimasiBebas: DateTime(2026, 1, 1),
           blok: 'Blok A',
           selNomor: 'A-01',
-          tanggalMasuk: DateTime(2026, 1, 1),
-          estimasiBebas: DateTime(2027, 1, 1),
         ),
       ),
     );
@@ -469,7 +654,7 @@ void main() {
   testWidgets('petugas screen loads typed petugas data', (
     WidgetTester tester,
   ) async {
-    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -484,5 +669,59 @@ void main() {
 
     expect(find.text('Dina Pratama'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('petugas can be removed after confirmation', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = (await tester.runAsync(() => DatabaseHelper.instance.database))!;
+    final suffix = DateTime.now().microsecondsSinceEpoch.toString();
+    final id = (await tester.runAsync(
+      () => DatabaseHelper.instance.registerUser(
+        nama: 'Petugas Hapus Uji',
+        nip: 'HAPUS-$suffix',
+        password: 'password',
+        role: 'Sipir',
+        blok: '-',
+      ),
+    ))!;
+
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: PetugasScreen())),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+
+      final deleteButton = find.byKey(ValueKey('hapus-petugas-$id'));
+      expect(deleteButton, findsOneWidget);
+      await tester.tap(deleteButton);
+      await tester.pump();
+      expect(find.text('Hapus data petugas?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+
+      final deletedRows = await tester.runAsync(
+        () => db.query('users', where: 'id = ?', whereArgs: [id]),
+      );
+      expect(deletedRows, isEmpty);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(
+        () => db.delete('users', where: 'id = ?', whereArgs: [id]),
+      );
+    }
   });
 }

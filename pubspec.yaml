@@ -38,6 +38,8 @@ dependencies:
   sqflite: ^2.3.0
   path: ^1.8.3
   sqflite_common_ffi: ^2.4.7
+  archive: ^4.7.1
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:
