@@ -21,8 +21,6 @@ class _PersetujuanScreenState extends State<PersetujuanScreen> {
   late final KepalaLapas _kalapas = KepalaLapas(
     nip: widget.loggedInUser['nip']?.toString() ?? '-',
     nama: widget.loggedInUser['nama']?.toString() ?? 'Kepala Lapas',
-    periodeJabatan: '-',
-    unitKerja: 'Lapas',
   );
 
   int _selectedTabIndex = 0;

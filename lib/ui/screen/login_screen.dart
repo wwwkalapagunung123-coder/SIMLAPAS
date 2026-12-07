@@ -244,7 +244,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final TextEditingController regNip = TextEditingController();
     final TextEditingController regPass = TextEditingController();
     String regRole = 'Kepala Lapas';
-    String regBlok = 'Blok A';
     var isRegistering = false;
 
     showDialog<void>(
@@ -307,31 +306,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  if (regRole == 'Sipir') ...[
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Pilih Blok Jaga:',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    DropdownButtonFormField<String>(
-                      initialValue: regBlok,
-                      items: ['Blok A', 'Blok B', 'Blok C', 'Blok Isolasi']
-                          .map(
-                            (blok) => DropdownMenuItem(
-                              value: blok,
-                              child: Text(blok),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setStateDialog(() => regBlok = value);
-                      },
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -365,7 +339,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     nip: regNip.text.trim(),
                     password: regPass.text,
                     role: regRole,
-                    blok: regRole == 'Sipir' ? regBlok : null,
                   );
 
                   if (!context.mounted) return;
@@ -519,34 +492,36 @@ class _LoginScreenState extends State<LoginScreen> {
                                 size: 28,
                               ),
                               const SizedBox(width: 16),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'UNIT KERJA',
-                                    style: TextStyle(
-                                      color: Colors.grey[500],
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'UNIT KERJA',
+                                      style: TextStyle(
+                                        color: Colors.grey[500],
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  const Text(
-                                    'Lapas Kelas IIA Suryatama',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                    const SizedBox(height: 2),
+                                    const Text(
+                                      'SIMLAPAS',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    'Jawa Tengah · LP-ST01',
-                                    style: TextStyle(
-                                      color: Colors.grey[400],
-                                      fontSize: 12,
+                                    Text(
+                                      'Sistem Manajemen Pemasyarakatan',
+                                      style: TextStyle(
+                                        color: Colors.grey[400],
+                                        fontSize: 12,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),

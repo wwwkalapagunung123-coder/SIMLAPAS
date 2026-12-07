@@ -37,7 +37,7 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
     super.dispose();
   }
 
-  String get _blokJaga => widget.loggedInUser['blok']?.toString() ?? 'Blok A';
+  String get _blokJaga => widget.loggedInUser['blok']?.toString() ?? '';
 
   Future<void> _pilihTanggalMasuk() async {
     final hariIni = DateTime.now();
@@ -150,7 +150,7 @@ class _OperasionalSipirScreenState extends State<OperasionalSipirScreen> {
         tanggalMasuk: _tanggalMasuk!,
         estimasiBebas: _seumurHidup ? null : _estimasiBebas,
         keteranganInsiden: keteranganInsiden.isEmpty ? null : keteranganInsiden,
-        nipPetugas: widget.loggedInUser['nip']?.toString() ?? 'SIPIR-01',
+        nipPetugas: widget.loggedInUser['nip']?.toString(),
       );
     } catch (error, stackTrace) {
       debugPrint('Gagal menyimpan narapidana dan insiden: $error\n$stackTrace');

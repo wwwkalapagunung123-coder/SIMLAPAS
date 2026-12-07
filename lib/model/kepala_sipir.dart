@@ -5,24 +5,23 @@ import 'narapidana.dart';
 
 /// Subclass KepalaLapas mewarisi Petugas
 class KepalaLapas extends Petugas {
-  final String _periodeJabatan;
-  final String _unitKerja;
+  final String? _periodeJabatan;
+  final String? _unitKerja;
 
   KepalaLapas({
     super.id,
     required super.nip,
     required super.nama,
-    super.gaji = 12000000.0,
-    required this._periodeJabatan,
-    required this._unitKerja,
-    super.shift = 'Reguler',
-    super.blokJaga = 'Seluruh',
+    this._periodeJabatan,
+    this._unitKerja,
+    super.shift,
+    super.blokJaga = '-',
     super.selJaga,
-    super.statusTugas = 'Bertugas',
+    super.statusTugas = 'Tidak Bertugas',
   }) : super(jabatan: 'Kepala Lapas');
 
-  String get periodeJabatan => _periodeJabatan;
-  String get unitKerja => _unitKerja;
+  String? get periodeJabatan => _periodeJabatan;
+  String? get unitKerja => _unitKerja;
 
   @override
   void lakukanTugas() {
@@ -51,5 +50,5 @@ class KepalaLapas extends Petugas {
 
   @override
   String info() =>
-      'Kepala Lapas: $nama (NIP: $nip) - Periode: $_periodeJabatan - Unit: $_unitKerja';
+      'Kepala Lapas: $nama (NIP: $nip) - Periode: ${_periodeJabatan ?? '-'} - Unit: ${_unitKerja ?? '-'}';
 }

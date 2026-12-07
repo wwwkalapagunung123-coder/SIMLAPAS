@@ -8,7 +8,6 @@ CREATE TABLE users (
         role TEXT NOT NULL,
         blok TEXT
       );
-INSERT INTO users VALUES(1,'hitam','1234','4321','Kepala Lapas','-');
 CREATE TABLE narapidana (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         no_reg TEXT UNIQUE NOT NULL,
@@ -37,6 +36,5 @@ CREATE TABLE blok (
 PRAGMA writable_schema=ON;
 CREATE TABLE IF NOT EXISTS sqlite_sequence(name,seq);
 DELETE FROM sqlite_sequence;
-INSERT INTO sqlite_sequence VALUES('users',1);
 PRAGMA writable_schema=OFF;
 COMMIT;

@@ -426,7 +426,7 @@ class _PetugasScreenState extends State<PetugasScreen> {
                                     petugas.jabatan,
                                     petugas.isAdministrasi
                                         ? 'Administrasi'
-                                        : 'Reguler',
+                                        : petugas.shift ?? 'Belum tercatat',
                                     blok,
                                     statusLabel,
                                   );

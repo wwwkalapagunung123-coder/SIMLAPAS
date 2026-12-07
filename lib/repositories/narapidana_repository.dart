@@ -29,12 +29,17 @@ class NarapidanaRepository {
     String? nipPetugas,
   }) async {
     final tanggalHariIni = DateTime.now().toIso8601String().substring(0, 10);
-    final insidenMap =
-        (keteranganInsiden != null && keteranganInsiden.isNotEmpty)
+    final adaInsiden = keteranganInsiden?.trim().isNotEmpty ?? false;
+    final nipPencatat = nipPetugas?.trim();
+    if (adaInsiden && (nipPencatat == null || nipPencatat.isEmpty)) {
+      throw ArgumentError('NIP petugas wajib tersedia untuk mencatat insiden.');
+    }
+
+    final insidenMap = adaInsiden
         ? {
             'no_reg': napi.noRegistrasi,
             'nama_napi': napi.nama,
-            'nip_petugas': nipPetugas ?? 'SIPIR-01',
+            'nip_petugas': nipPencatat,
             'keterangan': keteranganInsiden,
             'tanggal': tanggalHariIni,
           }
