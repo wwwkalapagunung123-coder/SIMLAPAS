@@ -12,7 +12,7 @@ abstract class Petugas extends Orang {
   final String _nip;
   final String _jabatan;
   final double _gaji;
-  String shift;
+  String? shift;
   String _blokJaga;
   String? _selJaga;
   String statusTugas;
@@ -23,14 +23,14 @@ abstract class Petugas extends Orang {
     required String nama,
     required this._jabatan,
     this._gaji = 0.0,
-    required this.shift,
+    this.shift,
     this._blokJaga = '-',
     this._selJaga,
     this.statusTugas = 'Tidak Bertugas',
     String? nik,
     DateTime? tanggalLahir,
   }) : _nip = nip,
-       super(nik ?? nip, nama, tanggalLahir ?? DateTime(1985, 1, 1));
+       super(nik ?? nip, nama, tanggalLahir);
 
   String get nip => _nip;
   String get jabatan => _jabatan;
@@ -75,10 +75,18 @@ abstract class Petugas extends Orang {
 
   /// Factory pattern untuk membuat instance konkret (Sipir / KepalaLapas) dari data SQLite Map
   factory Petugas.fromMap(Map<String, Object?> map) {
-    final role = map['role']?.toString() ?? 'Sipir';
+    String requiredValue(String key) {
+      final value = map[key]?.toString();
+      if (value == null || value.trim().isEmpty) {
+        throw FormatException('Kolom $key wajib tersedia pada data petugas.');
+      }
+      return value;
+    }
+
+    final role = requiredValue('role');
     final id = map['id'] as int?;
-    final nip = map['nip']?.toString() ?? '';
-    final nama = map['nama']?.toString() ?? '';
+    final nip = requiredValue('nip');
+    final nama = requiredValue('nama');
     final blok = map['blok']?.toString() ?? '-';
 
     String blokJaga = '-';
@@ -104,24 +112,23 @@ abstract class Petugas extends Orang {
         id: id,
         nip: nip,
         nama: nama,
-        periodeJabatan: '2024-2029',
-        unitKerja: 'Lapas Kelas IIA Suryatama',
-        shift: 'Reguler',
-        blokJaga: blokJaga,
-        selJaga: selJaga,
-        statusTugas: statusTugas,
-      );
-    } else {
-      return Sipir(
-        id: id,
-        nip: nip,
-        nama: nama,
-        shift: 'Pagi',
         blokJaga: blokJaga,
         selJaga: selJaga,
         statusTugas: statusTugas,
       );
     }
+    if (role == 'Sipir') {
+      return Sipir(
+        id: id,
+        nip: nip,
+        nama: nama,
+        blokJaga: blokJaga,
+        selJaga: selJaga,
+        statusTugas: statusTugas,
+      );
+    }
+
+    throw FormatException('Role petugas tidak dikenal: $role.');
   }
 
   Map<String, Object?> toMap({String? password}) {
@@ -138,7 +145,7 @@ abstract class Petugas extends Orang {
 
 class Administrasi extends Petugas {
   Administrasi({super.id, required super.nip, required super.nama})
-    : super(jabatan: 'Administrasi', shift: 'Administrasi');
+    : super(jabatan: 'Administrasi');
 
   @override
   void lakukanTugas() {
