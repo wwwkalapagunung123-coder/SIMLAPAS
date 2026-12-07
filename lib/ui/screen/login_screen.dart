@@ -17,16 +17,32 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _rememberUsername = _rememberedUsername != null;
+  bool _canSetupAdministrator = false;
   final TextEditingController _userController = TextEditingController(
     text: _rememberedUsername ?? '',
   );
   final TextEditingController _passController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _checkAdministratorSetup();
+  }
+
+  @override
   void dispose() {
     _userController.dispose();
     _passController.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkAdministratorSetup() async {
+    try {
+      final canSetup = await _loginController.canSetupInitialAdministrator();
+      if (mounted) setState(() => _canSetupAdministrator = canSetup);
+    } catch (error, stackTrace) {
+      debugPrint('Gagal memeriksa setup Administrasi: $error\n$stackTrace');
+    }
   }
 
   // Fungsi Proses Login dengan SQLite
@@ -67,9 +83,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final namaUser = userPetugas.nama;
       final role = userPetugas.jabatan;
       final blok = userPetugas.blokJaga;
-      final jabatanInfo = role == 'Sipir'
-          ? 'Sipir Jaga · $blok'
-          : 'Kepala Lapas';
+      final jabatanInfo = switch (role) {
+        'Sipir' => 'Sipir Jaga · $blok',
+        'Administrasi' => 'Administrasi',
+        _ => 'Kepala Lapas',
+      };
 
       if (_rememberUsername) {
         _rememberedUsername = username;
@@ -97,13 +115,134 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _showAdministratorSetupDialog() {
+    final namaController = TextEditingController();
+    final nipController = TextEditingController();
+    final passwordController = TextEditingController();
+    var isSaving = false;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Setup akun Administrasi'),
+          content: SingleChildScrollView(
+            child: SizedBox(
+              width: 350,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Buat akun Administrasi pertama. Setup ini hanya tersedia satu kali.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: namaController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nipController,
+                    decoration: const InputDecoration(
+                      labelText: 'NIP / ID pengguna',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Kata sandi',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (namaController.text.trim().isEmpty ||
+                          nipController.text.trim().isEmpty ||
+                          passwordController.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Semua kolom wajib diisi.'),
+                          ),
+                        );
+                        return;
+                      }
+
+                      setDialogState(() => isSaving = true);
+                      try {
+                        await _loginController.setupInitialAdministrator(
+                          nama: namaController.text,
+                          nip: nipController.text,
+                          password: passwordController.text,
+                        );
+                        if (!dialogContext.mounted) return;
+                        Navigator.pop(dialogContext);
+                        if (!mounted) return;
+                        setState(() => _canSetupAdministrator = false);
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Akun Administrasi berhasil dibuat. Silakan masuk.',
+                            ),
+                          ),
+                        );
+                      } catch (error, stackTrace) {
+                        debugPrint(
+                          'Gagal membuat akun Administrasi: $error\n$stackTrace',
+                        );
+                        if (!dialogContext.mounted) return;
+                        setDialogState(() => isSaving = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              error is StateError
+                                  ? error.message
+                                  : 'Gagal membuat akun Administrasi.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Buat akun'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) {
+      namaController.dispose();
+      nipController.dispose();
+      passwordController.dispose();
+    });
+  }
+
   // Fungsi Dialog Pendaftaran Akun Baru (Register) ke SQLite
   void _showRegisterDialog() {
     final TextEditingController regNama = TextEditingController();
     final TextEditingController regNip = TextEditingController();
     final TextEditingController regPass = TextEditingController();
     String regRole = 'Kepala Lapas';
-    String regBlok = 'Blok A';
     var isRegistering = false;
 
     showDialog<void>(
@@ -166,31 +305,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  if (regRole == 'Sipir') ...[
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Pilih Blok Jaga:',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    DropdownButtonFormField<String>(
-                      initialValue: regBlok,
-                      items: ['Blok A', 'Blok B', 'Blok C', 'Blok Isolasi']
-                          .map(
-                            (blok) => DropdownMenuItem(
-                              value: blok,
-                              child: Text(blok),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setStateDialog(() => regBlok = value);
-                      },
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -224,7 +338,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     nip: regNip.text.trim(),
                     password: regPass.text,
                     role: regRole,
-                    blok: regRole == 'Sipir' ? regBlok : null,
                   );
 
                   if (!context.mounted) return;
@@ -374,34 +487,36 @@ class _LoginScreenState extends State<LoginScreen> {
                                 size: 28,
                               ),
                               const SizedBox(width: 16),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'UNIT KERJA',
-                                    style: TextStyle(
-                                      color: Colors.grey[500],
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'UNIT KERJA',
+                                      style: TextStyle(
+                                        color: Colors.grey[500],
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  const Text(
-                                    'Lapas Kelas IIA Suryatama',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                    const SizedBox(height: 2),
+                                    const Text(
+                                      'SIMLAPAS',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    'Jawa Tengah · LP-ST01',
-                                    style: TextStyle(
-                                      color: Colors.grey[400],
-                                      fontSize: 12,
+                                    Text(
+                                      'Sistem Manajemen Pemasyarakatan',
+                                      style: TextStyle(
+                                        color: Colors.grey[400],
+                                        fontSize: 12,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -742,6 +857,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                               ),
+                              if (_canSetupAdministrator) ...[
+                                const SizedBox(height: 12),
+                                Center(
+                                  child: TextButton.icon(
+                                    onPressed: _showAdministratorSetupDialog,
+                                    icon: const Icon(
+                                      Icons.admin_panel_settings,
+                                    ),
+                                    label: const Text(
+                                      'Setup akun Administrasi',
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import '../../controllers/kunjungan_controller.dart';
 import '../../model/kunjungan.dart';
 import '../../model/narapidana.dart';
+import '../../model/petugas.dart';
 
 class KunjunganScreen extends StatefulWidget {
-  const KunjunganScreen({super.key});
+  const KunjunganScreen({super.key, this.loggedInUser = const {}});
+
+  final Map<String, Object?> loggedInUser;
 
   @override
   State<KunjunganScreen> createState() => _KunjunganScreenState();
@@ -14,6 +17,13 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
   final KunjunganController _controller = KunjunganController();
   List<Kunjungan> _daftarKunjungan = [];
   bool _isLoading = true;
+
+  Petugas? get _pelaku {
+    if (widget.loggedInUser['id'] is! int) return null;
+    return Petugas.fromMap(widget.loggedInUser);
+  }
+
+  bool get _isAdministrasi => _pelaku?.isAdministrasi ?? false;
 
   @override
   void initState() {
@@ -33,6 +43,8 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
   }
 
   Future<void> _tampilkanDialogTambahKunjungan() async {
+    final pelaku = _pelaku;
+    if (pelaku == null || !pelaku.isAdministrasi) return;
     final napiList = await _controller.muatDaftarNarapidana();
     if (napiList.isEmpty) {
       if (!mounted) return;
@@ -122,6 +134,7 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
                     if (namaPengunjungController.text.trim().isEmpty) return;
 
                     await _controller.jadwalkanKunjungan(
+                      pelaku: pelaku,
                       namaPengunjung: namaPengunjungController.text.trim(),
                       hubungan: hubunganController.text.trim(),
                       noRegNapi: selectedNapi.noRegistrasi,
@@ -152,8 +165,11 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
   }
 
   Future<void> _ubahStatusKunjungan(Kunjungan kunjungan, String status) async {
-    if (kunjungan.id == null) return;
-    await _controller.ubahStatus(kunjungan.id!, status);
+    final pelaku = _pelaku;
+    if (kunjungan.id == null || pelaku == null || !pelaku.isAdministrasi) {
+      return;
+    }
+    await _controller.ubahStatus(kunjungan.id!, status, pelaku: pelaku);
     _muatData();
   }
 
@@ -164,8 +180,10 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 12,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,23 +208,24 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
                   ),
                 ],
               ),
-              Row(
+              Wrap(
+                spacing: 8,
                 children: [
                   IconButton(
                     onPressed: _muatData,
                     icon: const Icon(Icons.refresh),
                     tooltip: 'Segarkan data',
                   ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: _tampilkanDialogTambahKunjungan,
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Jadwalkan Kunjungan'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F766E),
-                      foregroundColor: Colors.white,
+                  if (_isAdministrasi)
+                    ElevatedButton.icon(
+                      onPressed: _tampilkanDialogTambahKunjungan,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Jadwalkan Kunjungan'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
@@ -244,84 +263,86 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
                           textColor = Colors.teal[800]!;
                         }
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey[50],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.grey[200]!),
+                        final pengunjungInfo = Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: Colors.teal[100],
+                              foregroundColor: const Color(0xFF0F766E),
+                              child: Text(
+                                k.namaPengunjung.isNotEmpty
+                                    ? k.namaPengunjung[0].toUpperCase()
+                                    : 'P',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${k.namaPengunjung} (${k.hubungan})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Menjenguk: ${k.namaNarapidana} [${k.noRegNarapidana}]',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.grey[700],
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Waktu: ${k.waktu}',
+                                    style: TextStyle(
+                                      color: Colors.grey[500],
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                        final statusBadge = Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
                           ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: Colors.teal[100],
-                                foregroundColor: const Color(0xFF0F766E),
-                                child: Text(
-                                  k.namaPengunjung.isNotEmpty
-                                      ? k.namaPengunjung[0].toUpperCase()
-                                      : 'P',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${k.namaPengunjung} (${k.hubungan})',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Menjenguk: ${k.namaNarapidana} [${k.noRegNarapidana}]',
-                                      style: TextStyle(
-                                        color: Colors.grey[700],
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Waktu: ${k.waktu}',
-                                      style: TextStyle(
-                                        color: Colors.grey[500],
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: bgColor,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  k.status,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              PopupMenuButton<String>(
-                                onSelected: (val) {
+                          decoration: BoxDecoration(
+                            color: bgColor,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            k.status,
+                            style: TextStyle(
+                              color: textColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        );
+                        final menuButton = _isAdministrasi
+                            ? PopupMenuButton<String>(
+                                onSelected: (val) async {
+                                  final pelaku = _pelaku;
+                                  if (pelaku == null) return;
                                   if (val == 'Hapus' && k.id != null) {
-                                    _controller
-                                        .hapusKunjungan(k.id!)
-                                        .then((_) => _muatData());
+                                    await _controller.hapusKunjungan(
+                                      k.id!,
+                                      pelaku: pelaku,
+                                    );
+                                    await _muatData();
                                   } else {
-                                    _ubahStatusKunjungan(k, val);
+                                    await _ubahStatusKunjungan(k, val);
                                   }
                                 },
                                 itemBuilder: (context) => [
@@ -346,8 +367,45 @@ class _KunjunganScreenState extends State<KunjunganScreen> {
                                     ),
                                   ),
                                 ],
-                              ),
-                            ],
+                              )
+                            : null;
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.grey[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey[200]!),
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (constraints.maxWidth < 700) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    pengunjungInfo,
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [statusBadge, ?menuButton],
+                                    ),
+                                  ],
+                                );
+                              }
+
+                              return Row(
+                                children: [
+                                  Expanded(child: pengunjungInfo),
+                                  const SizedBox(width: 8),
+                                  statusBadge,
+                                  if (menuButton != null) ...[
+                                    const SizedBox(width: 8),
+                                    menuButton,
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                         );
                       },

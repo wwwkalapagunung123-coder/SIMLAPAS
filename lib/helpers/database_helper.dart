@@ -38,7 +38,7 @@ class DatabaseHelper {
 
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onConfigure: (db) => db.execute('PRAGMA busy_timeout = 5000'),
       onCreate: (db, version) async {
         await _createTables(db);
@@ -114,6 +114,12 @@ class DatabaseHelper {
         alamat TEXT NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        setting_key TEXT PRIMARY KEY,
+        setting_value TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _migrateEstimasiBebas(Database db) async {
@@ -176,6 +182,12 @@ class DatabaseHelper {
     required String role,
     String? blok,
   }) async {
+    if (role == 'Administrasi') {
+      throw StateError(
+        'Akun Administrasi hanya dapat dibuat melalui setup awal.',
+      );
+    }
+
     final db = await database;
     final normalizedNip = nip.trim();
     final existingUsers = await db.query(
@@ -198,6 +210,88 @@ class DatabaseHelper {
     });
   }
 
+  Future<bool> canSetupInitialAdministrator() async {
+    final db = await database;
+    final setupState = await db.query(
+      'app_settings',
+      columns: ['setting_value'],
+      where: 'setting_key = ?',
+      whereArgs: ['admin_setup_complete'],
+      limit: 1,
+    );
+    if (setupState.isNotEmpty &&
+        setupState.first['setting_value'] == 'true') {
+      return false;
+    }
+
+    final administrators = await db.query(
+      'users',
+      columns: ['id'],
+      where: 'role = ?',
+      whereArgs: ['Administrasi'],
+      limit: 1,
+    );
+    return administrators.isEmpty;
+  }
+
+  Future<int> setupInitialAdministrator({
+    required String nama,
+    required String nip,
+    required String password,
+  }) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final setupState = await txn.query(
+        'app_settings',
+        columns: ['setting_value'],
+        where: 'setting_key = ?',
+        whereArgs: ['admin_setup_complete'],
+        limit: 1,
+      );
+      final administrators = await txn.query(
+        'users',
+        columns: ['id'],
+        where: 'role = ?',
+        whereArgs: ['Administrasi'],
+        limit: 1,
+      );
+      if ((setupState.isNotEmpty &&
+              setupState.first['setting_value'] == 'true') ||
+          administrators.isNotEmpty) {
+        throw StateError('Setup akun Administrasi sudah pernah dilakukan.');
+      }
+
+      final normalizedNip = nip.trim();
+      final existingUsers = await txn.query(
+        'users',
+        columns: ['id'],
+        where: 'nip = ?',
+        whereArgs: [normalizedNip],
+        limit: 1,
+      );
+      if (existingUsers.isNotEmpty) {
+        throw StateError('NIP sudah terdaftar.');
+      }
+
+      final id = await txn.insert('users', {
+        'nama': nama.trim(),
+        'nip': normalizedNip,
+        'password': password,
+        'role': 'Administrasi',
+        'blok': '-',
+      });
+      await txn.insert(
+        'app_settings',
+        {
+          'setting_key': 'admin_setup_complete',
+          'setting_value': 'true',
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return id;
+    });
+  }
+
   Future<Map<String, Object?>?> loginUser(
     String username,
     String password,
@@ -216,6 +310,17 @@ class DatabaseHelper {
   Future<List<Map<String, Object?>>> getAllUsers() async {
     final db = await database;
     return db.query('users');
+  }
+
+  Future<Map<String, Object?>?> getUserById(int id) async {
+    final db = await database;
+    final rows = await db.query(
+      'users',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
   }
 
   Future<int> deleteUser(int id) async {

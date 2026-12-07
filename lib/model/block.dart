@@ -12,12 +12,11 @@ class Blok {
 
   Blok({
     this.id,
-    required String kode,
-    required String tingkatKeamanan,
+    required this._kode,
+    required this._tingkatKeamanan,
     this.kapasitasSel = 8,
     this.maksPenghuni = 48,
-  }) : _kode = kode,
-       _tingkatKeamanan = tingkatKeamanan {
+  }) {
     buatDaftarSel(kapasitasSel);
   }
 
@@ -53,13 +52,28 @@ class Blok {
 
   /// Konversi dari Map SQLite ke Objek Blok
   factory Blok.fromMap(Map<String, Object?> map) {
+    String requiredValue(String key) {
+      final value = map[key]?.toString();
+      if (value == null || value.trim().isEmpty) {
+        throw FormatException('Kolom $key wajib tersedia pada data blok.');
+      }
+      return value;
+    }
+
+    int requiredInt(String key) {
+      final value = int.tryParse(requiredValue(key));
+      if (value == null) {
+        throw FormatException('Kolom $key harus berupa angka pada data blok.');
+      }
+      return value;
+    }
+
     return Blok(
       id: map['id'] as int?,
-      kode: map['nama_blok']?.toString() ?? '',
-      tingkatKeamanan: map['tingkat_keamanan']?.toString() ?? 'Menengah',
-      kapasitasSel: int.tryParse(map['kapasitas_sel']?.toString() ?? '8') ?? 8,
-      maksPenghuni:
-          int.tryParse(map['maks_penghuni']?.toString() ?? '48') ?? 48,
+      kode: requiredValue('nama_blok'),
+      tingkatKeamanan: requiredValue('tingkat_keamanan'),
+      kapasitasSel: requiredInt('kapasitas_sel'),
+      maksPenghuni: requiredInt('maks_penghuni'),
     );
   }
 

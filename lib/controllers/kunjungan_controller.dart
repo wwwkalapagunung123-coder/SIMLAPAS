@@ -1,6 +1,7 @@
 // file: lib/controllers/kunjungan_controller.dart
 import '../model/kunjungan.dart';
 import '../model/narapidana.dart';
+import '../model/petugas.dart';
 import '../services/kunjungan_service.dart';
 import '../services/narapidana_service.dart';
 
@@ -28,6 +29,7 @@ class KunjunganController {
 
   /// Menambahkan jadwal kunjungan baru ke database
   Future<int> jadwalkanKunjungan({
+    required Petugas pelaku,
     required String namaPengunjung,
     required String hubungan,
     required String noRegNapi,
@@ -35,6 +37,7 @@ class KunjunganController {
     required String waktu,
   }) async {
     return _kunjunganService.jadwalkanKunjunganBaru(
+      pelaku: pelaku,
       namaPengunjung: namaPengunjung,
       hubungan: hubungan,
       noRegNapi: noRegNapi,
@@ -44,12 +47,20 @@ class KunjunganController {
   }
 
   /// Mengubah status kunjungan di database
-  Future<int> ubahStatus(int id, String statusBaru) async {
-    return _kunjunganService.ubahStatusKunjungan(id, statusBaru);
+  Future<int> ubahStatus(
+    int id,
+    String statusBaru, {
+    required Petugas pelaku,
+  }) async {
+    return _kunjunganService.ubahStatusKunjungan(
+      id,
+      statusBaru,
+      pelaku: pelaku,
+    );
   }
 
   /// Menghapus jadwal kunjungan
-  Future<int> hapusKunjungan(int id) async {
-    return _kunjunganService.batalkanKunjungan(id);
+  Future<int> hapusKunjungan(int id, {required Petugas pelaku}) async {
+    return _kunjunganService.batalkanKunjungan(id, pelaku: pelaku);
   }
 }

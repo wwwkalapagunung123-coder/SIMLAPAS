@@ -1,6 +1,7 @@
 // file: lib/controllers/narapidana_controller.dart
 import '../model/narapidana.dart';
 import '../model/insiden.dart';
+import '../model/petugas.dart';
 import '../services/narapidana_service.dart';
 
 /// Controller: Menjembatani NarapidanaScreen dengan NarapidanaService.
@@ -79,8 +80,8 @@ class NarapidanaController {
     return perbaruiNarapidana(napi, insiden: insiden);
   }
 
-  Future<int> hapusNarapidana(int id) async {
-    return _napiService.hapusNarapidana(id);
+  Future<int> hapusNarapidana(int id, {required Petugas pelaku}) async {
+    return _napiService.hapusNarapidana(id, pelaku: pelaku);
   }
 
   Future<List<Insiden>> muatInsiden(String noReg) async {

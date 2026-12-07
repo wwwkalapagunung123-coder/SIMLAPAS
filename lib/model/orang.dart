@@ -5,13 +5,13 @@
 abstract class Orang {
   final String _nik;
   final String _nama;
-  final DateTime _tanggalLahir;
+  final DateTime? _tanggalLahir;
 
   Orang(this._nik, this._nama, this._tanggalLahir);
 
   String get nik => _nik;
   String get nama => _nama;
-  DateTime get tanggalLahir => _tanggalLahir;
+  DateTime? get tanggalLahir => _tanggalLahir;
 
   String getNama() => _nama;
 

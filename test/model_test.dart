@@ -1,7 +1,11 @@
 import 'package:aplikasi_lapas/model/narapidana.dart';
+import 'package:aplikasi_lapas/model/kepala_sipir.dart';
+import 'package:aplikasi_lapas/model/block.dart';
 import 'package:aplikasi_lapas/model/kunjungan.dart';
+import 'package:aplikasi_lapas/model/petugas.dart';
 import 'package:aplikasi_lapas/model/sel.dart';
 import 'package:aplikasi_lapas/model/vonis.dart';
+import 'package:aplikasi_lapas/repositories/narapidana_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Narapidana _narapidana(String noReg) => Narapidana(
@@ -9,11 +13,68 @@ Narapidana _narapidana(String noReg) => Narapidana(
   nama: 'Narapidana Uji',
   noRegistrasi: noReg,
   status: 'Aktif',
+  blok: 'Blok Uji',
+  selNomor: 'Sel Uji',
   tanggalMasuk: DateTime(2024, 1, 1),
   estimasiBebas: DateTime(2026, 1, 1),
 );
 
 void main() {
+  test('petugas mapping does not invent fields absent from the database', () {
+    final sipir = Petugas.fromMap({
+      'id': 1,
+      'nama': 'Petugas Uji',
+      'nip': 'NIP-UJI',
+      'role': 'Sipir',
+      'blok': '-',
+    });
+    final kepalaLapas =
+        Petugas.fromMap({
+              'nama': 'Kepala Uji',
+              'nip': 'NIP-KEPALA-UJI',
+              'role': 'Kepala Lapas',
+            })
+            as KepalaLapas;
+
+    expect(sipir.shift, isNull);
+    expect(kepalaLapas.shift, isNull);
+    expect(kepalaLapas.periodeJabatan, isNull);
+    expect(kepalaLapas.unitKerja, isNull);
+  });
+
+  test('petugas mapping rejects missing required database fields', () {
+    expect(
+      () => Petugas.fromMap({'nama': 'Petugas Uji', 'nip': 'NIP-UJI'}),
+      throwsFormatException,
+    );
+  });
+
+  test('database model mapping rejects missing block and prisoner data', () {
+    expect(() => Blok.fromMap({}), throwsFormatException);
+    expect(
+      () => Narapidana.fromMap({
+        'no_reg': 'REG-UJI',
+        'nama': 'Narapidana Uji',
+        'sel': 'Uji-01',
+        'tanggal_masuk': '2024-01-01',
+        'status': 'Aktif',
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('incident cannot be saved without the recording officer NIP', () async {
+    final napi = _narapidana('REG-INSIDEN');
+
+    await expectLater(
+      NarapidanaRepository().insertNarapidanaWithInsiden(
+        napi,
+        keteranganInsiden: 'Catatan uji',
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('sel keeps its occupant list encapsulated', () {
     final sel = Sel(nomor: 'A-01', kapasitas: 2);
 
@@ -71,6 +132,8 @@ void main() {
         nama: 'Narapidana Seumur Hidup',
         noRegistrasi: 'REG-LIFE',
         status: 'Aktif',
+        blok: 'Blok Uji',
+        selNomor: 'Sel Uji',
         tanggalMasuk: DateTime(2024, 1, 1),
         estimasiBebas: null,
       );
@@ -110,9 +173,11 @@ void main() {
       DateTime(2027, 2, 28),
     );
     expect(
-      MasaRemisi(tahun: 1, bulan: 2, hari: 10).kurangiDari(
-        DateTime(2028, 1, 1),
-      ),
+      MasaRemisi(
+        tahun: 1,
+        bulan: 2,
+        hari: 10,
+      ).kurangiDari(DateTime(2028, 1, 1)),
       DateTime(2026, 10, 22),
     );
     expect(

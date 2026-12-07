@@ -65,8 +65,8 @@ class Narapidana extends Orang {
     DateTime? tanggalLahir,
     required this.noRegistrasi,
     required String status,
-    String blok = 'Blok A',
-    String selNomor = 'A-01',
+    String blok = '',
+    String selNomor = '',
     required this.tanggalMasuk,
     required DateTime? estimasiBebas,
     Sel? sel,
@@ -78,7 +78,7 @@ class Narapidana extends Orang {
          tanggalMulai: tanggalMasuk,
          tanggalBebas: estimasiBebas,
        ),
-       super(nik, nama, tanggalLahir ?? DateTime(1990, 1, 1)) {
+       super(nik, nama, tanggalLahir) {
     if (estimasiBebas != null && estimasiBebas.isBefore(tanggalMasuk)) {
       throw ArgumentError('Estimasi bebas tidak boleh sebelum tanggal masuk.');
     }
@@ -152,11 +152,15 @@ class Narapidana extends Orang {
 
   /// Konversi dari Map SQLite ke Objek Narapidana
   factory Narapidana.fromMap(Map<String, Object?> map) {
-    final tglMasukStr = map['tanggal_masuk']?.toString();
-    if (tglMasukStr == null || tglMasukStr.isEmpty) {
-      throw const FormatException('Tanggal masuk belum tercatat.');
+    String requiredValue(String key) {
+      final value = map[key]?.toString();
+      if (value == null || value.trim().isEmpty) {
+        throw FormatException('Kolom $key wajib tersedia pada data narapidana.');
+      }
+      return value;
     }
-    final tglMasuk = DateTime.parse(tglMasukStr);
+
+    final tglMasuk = DateTime.parse(requiredValue('tanggal_masuk'));
     final tglBebasStr = map['estimasi_bebas']?.toString();
     final tglBebas = tglBebasStr == null || tglBebasStr.isEmpty
         ? null
@@ -164,12 +168,12 @@ class Narapidana extends Orang {
 
     return Narapidana(
       id: map['id'] as int?,
-      nik: map['no_reg']?.toString() ?? '-',
-      nama: map['nama']?.toString() ?? '',
-      noRegistrasi: map['no_reg']?.toString() ?? '',
-      status: map['status']?.toString() ?? 'Aktif',
-      blok: map['blok']?.toString() ?? 'Blok A',
-      selNomor: map['sel']?.toString() ?? 'A-01',
+      nik: requiredValue('no_reg'),
+      nama: requiredValue('nama'),
+      noRegistrasi: requiredValue('no_reg'),
+      status: requiredValue('status'),
+      blok: requiredValue('blok'),
+      selNomor: requiredValue('sel'),
       tanggalMasuk: tglMasuk,
       estimasiBebas: tglBebas,
     );

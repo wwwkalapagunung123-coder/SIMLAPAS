@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../../model/block.dart';
 import '../../model/narapidana.dart';
 import '../../model/insiden.dart';
+import '../../model/petugas.dart';
 import '../../controllers/blok_controller.dart';
 import '../../controllers/narapidana_controller.dart';
 import 'detail_narapidana_screen.dart';
 
 class NarapidanaScreen extends StatefulWidget {
-  const NarapidanaScreen({super.key});
+  const NarapidanaScreen({super.key, this.loggedInUser = const {}});
+
+  final Map<String, Object?> loggedInUser;
 
   @override
   State<NarapidanaScreen> createState() => _NarapidanaScreenState();
@@ -17,6 +20,11 @@ class NarapidanaScreen extends StatefulWidget {
 class _NarapidanaScreenState extends State<NarapidanaScreen> {
   final NarapidanaController _napiController = NarapidanaController();
   final BlokController _blokController = BlokController();
+
+  Petugas? get _pelaku {
+    if (widget.loggedInUser['id'] is! int) return null;
+    return Petugas.fromMap(widget.loggedInUser);
+  }
   Future<void> _tampilkanFormEditNarapidana(
     BuildContext context,
     Narapidana existingNapi,
@@ -489,7 +497,12 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
   }
 
   // Fungsi Konfirmasi Hapus Narapidana
-  void _konfirmasiHapus(BuildContext context, int id, String nama) {
+  void _konfirmasiHapus(
+    BuildContext context,
+    int id,
+    String nama,
+    Petugas pelaku,
+  ) {
     final messenger = ScaffoldMessenger.of(context);
     showDialog(
       context: context,
@@ -510,7 +523,7 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
             ),
             onPressed: () async {
               try {
-                await _napiController.hapusNarapidana(id);
+                await _napiController.hapusNarapidana(id, pelaku: pelaku);
               } catch (error, stackTrace) {
                 debugPrint(
                   'Gagal menghapus data narapidana: $error\n$stackTrace',
@@ -778,11 +791,17 @@ class _NarapidanaScreenState extends State<NarapidanaScreen> {
                         _tampilkanFormEditNarapidana(context, napi),
                     tooltip: 'Edit',
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                    onPressed: () => _konfirmasiHapus(context, id, nama),
-                    tooltip: 'Hapus',
-                  ),
+                  if (_pelaku != null)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete,
+                        size: 16,
+                        color: Colors.red,
+                      ),
+                      onPressed: () =>
+                          _konfirmasiHapus(context, id, nama, _pelaku!),
+                      tooltip: 'Hapus',
+                    ),
                 ],
               ),
             ),

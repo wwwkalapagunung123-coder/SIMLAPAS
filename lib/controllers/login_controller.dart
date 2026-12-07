@@ -28,4 +28,20 @@ class LoginController {
       blok: blok,
     );
   }
+
+  Future<bool> canSetupInitialAdministrator() {
+    return _petugasService.canSetupInitialAdministrator();
+  }
+
+  Future<int> setupInitialAdministrator({
+    required String nama,
+    required String nip,
+    required String password,
+  }) {
+    return _petugasService.setupInitialAdministrator(
+      nama: nama,
+      nip: nip,
+      password: password,
+    );
+  }
 }

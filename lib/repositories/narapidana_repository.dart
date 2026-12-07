@@ -10,7 +10,7 @@ class NarapidanaRepository {
   NarapidanaRepository({DatabaseHelper? dbHelper})
     : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
-  /// Mengambil semua narapidana dalam bentuk List<Narapidana>
+  /// Mengambil semua narapidana dalam bentuk `List<Narapidana>`.
   Future<List<Narapidana>> getAllNarapidana() async {
     final listMap = await _dbHelper.getAllNarapidana();
     return listMap.map((map) => Narapidana.fromMap(map)).toList();
@@ -29,12 +29,17 @@ class NarapidanaRepository {
     String? nipPetugas,
   }) async {
     final tanggalHariIni = DateTime.now().toIso8601String().substring(0, 10);
-    final insidenMap =
-        (keteranganInsiden != null && keteranganInsiden.isNotEmpty)
+    final adaInsiden = keteranganInsiden?.trim().isNotEmpty ?? false;
+    final nipPencatat = nipPetugas?.trim();
+    if (adaInsiden && (nipPencatat == null || nipPencatat.isEmpty)) {
+      throw ArgumentError('NIP petugas wajib tersedia untuk mencatat insiden.');
+    }
+
+    final insidenMap = adaInsiden
         ? {
             'no_reg': napi.noRegistrasi,
             'nama_napi': napi.nama,
-            'nip_petugas': nipPetugas ?? 'SIPIR-01',
+            'nip_petugas': nipPencatat,
             'keterangan': keteranganInsiden,
             'tanggal': tanggalHariIni,
           }
@@ -67,7 +72,7 @@ class NarapidanaRepository {
     return _dbHelper.deleteNarapidana(id);
   }
 
-  /// Mengambil seluruh riwayat insiden narapidana sebagai List<Insiden>
+  /// Mengambil seluruh riwayat insiden narapidana sebagai `List<Insiden>`.
   Future<List<Insiden>> getInsidenByNapi(String noReg) async {
     final listMap = await _dbHelper.getInsidenByNapi(noReg);
     return listMap.map((map) => Insiden.fromMap(map)).toList();
