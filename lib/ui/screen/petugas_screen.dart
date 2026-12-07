@@ -3,9 +3,12 @@ import '../../controllers/blok_controller.dart';
 import '../../controllers/petugas_controller.dart';
 import '../../model/block.dart';
 import '../../model/petugas.dart';
+import 'login_screen.dart';
 
 class PetugasScreen extends StatefulWidget {
-  const PetugasScreen({super.key});
+  const PetugasScreen({super.key, this.loggedInUser = const {}});
+
+  final Map<String, Object?> loggedInUser;
 
   @override
   State<PetugasScreen> createState() => _PetugasScreenState();
@@ -14,8 +17,18 @@ class PetugasScreen extends StatefulWidget {
 class _PetugasScreenState extends State<PetugasScreen> {
   final PetugasController _petugasController = PetugasController();
   final BlokController _blokController = BlokController();
+
+  Petugas? get _pelaku {
+    if (widget.loggedInUser['id'] is! int) return null;
+    return Petugas.fromMap(widget.loggedInUser);
+  }
+
+  bool get _isAdministrasi => _pelaku?.isAdministrasi ?? false;
+
   // Fungsi Dialog Edit Penugasan (Mendukung: Tidak Bertugas, Blok Saja, atau Blok + Sel)
   void _tampilkanFormEditPetugas(BuildContext context, Petugas petugas) {
+    final pelaku = _pelaku;
+    if (pelaku == null || !pelaku.isAdministrasi) return;
     final id = petugas.id ?? 0;
     final nama = petugas.nama;
     final nip = petugas.nip;
@@ -211,6 +224,7 @@ class _PetugasScreenState extends State<PetugasScreen> {
                     await _petugasController.perbaruiPenugasanBlok(
                       id: id,
                       penugasan: penugasanTersimpan,
+                      pelaku: pelaku,
                     );
 
                     if (!context.mounted) return;
@@ -236,15 +250,21 @@ class _PetugasScreenState extends State<PetugasScreen> {
 
   Future<void> _konfirmasiHapusPetugas(Petugas petugas) async {
     final id = petugas.id;
-    if (id == null) return;
+    final pelaku = _pelaku;
+    if (id == null || pelaku == null || !_isAdministrasi) return;
     final messenger = ScaffoldMessenger.of(context);
+    final isDeletingSelf = id == pelaku.id;
 
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus data petugas?'),
+        title: Text(
+          isDeletingSelf ? 'Hapus akun Administrasi?' : 'Hapus data petugas?',
+        ),
         content: Text(
-          'Data ${petugas.nama} (${petugas.nip}) akan dihapus dan akun tidak dapat digunakan untuk masuk.',
+          isDeletingSelf
+              ? 'Akun ini akan dihapus dan Anda langsung keluar ke halaman login. Setup akun Administrasi tidak dapat diulang dari aplikasi.'
+              : 'Data ${petugas.nama} (${petugas.nip}) akan dihapus dan akun tidak dapat digunakan untuk masuk.',
         ),
         actions: [
           TextButton(
@@ -262,11 +282,21 @@ class _PetugasScreenState extends State<PetugasScreen> {
     if (!mounted || shouldDelete != true) return;
 
     try {
-      final jumlahTerhapus = await _petugasController.hapusPetugas(id);
+      final jumlahTerhapus = await _petugasController.hapusPetugas(
+        id,
+        pelaku: pelaku,
+      );
       if (!mounted) return;
       if (jumlahTerhapus == 0) {
         messenger.showSnackBar(
           const SnackBar(content: Text('Data petugas tidak ditemukan.')),
+        );
+        return;
+      }
+      if (isDeletingSelf) {
+        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+          (_) => false,
         );
         return;
       }
@@ -384,6 +414,8 @@ class _PetugasScreenState extends State<PetugasScreen> {
                                   final blok = petugas.labelPenugasan;
                                   final statusLabel = petugas.isBertugas
                                       ? 'Bertugas'
+                                      : petugas.isAdministrasi
+                                      ? 'Administrasi'
                                       : 'Tidak Bertugas';
 
                                   return _buildPetugasRow(
@@ -392,7 +424,9 @@ class _PetugasScreenState extends State<PetugasScreen> {
                                     petugas.nama,
                                     petugas.nip,
                                     petugas.jabatan,
-                                    'Reguler',
+                                    petugas.isAdministrasi
+                                        ? 'Administrasi'
+                                        : 'Reguler',
                                     blok,
                                     statusLabel,
                                   );
@@ -487,21 +521,25 @@ class _PetugasScreenState extends State<PetugasScreen> {
         ),
       ),
     );
-    final editButton = IconButton(
-      icon: const Icon(Icons.edit, size: 18, color: Color(0xFF0F766E)),
-      onPressed: () => _tampilkanFormEditPetugas(context, petugas),
-      tooltip: 'Edit Penugasan Blok & Sel',
-    );
-    final deleteButton = IconButton(
-      key: ValueKey('hapus-petugas-${petugas.id}'),
-      icon: const Icon(
-        Icons.delete_outline_rounded,
-        size: 18,
-        color: Colors.red,
-      ),
-      onPressed: () => _konfirmasiHapusPetugas(petugas),
-      tooltip: 'Hapus petugas',
-    );
+    final editButton = _isAdministrasi
+        ? IconButton(
+            icon: const Icon(Icons.edit, size: 18, color: Color(0xFF0F766E)),
+            onPressed: () => _tampilkanFormEditPetugas(context, petugas),
+            tooltip: 'Edit Penugasan Blok & Sel',
+          )
+        : const SizedBox.shrink();
+    final deleteButton = _isAdministrasi
+        ? IconButton(
+            key: ValueKey('hapus-petugas-${petugas.id}'),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              size: 18,
+              color: Colors.red,
+            ),
+            onPressed: () => _konfirmasiHapusPetugas(petugas),
+            tooltip: 'Hapus petugas',
+          )
+        : const SizedBox.shrink();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

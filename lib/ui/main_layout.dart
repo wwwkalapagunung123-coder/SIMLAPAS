@@ -42,11 +42,11 @@ class _MainLayoutState extends State<MainLayout> {
 
   late final List<Widget> _pages = [
     DashboardScreen(onNavigate: _navigateTo),
-    const NarapidanaScreen(),
+    NarapidanaScreen(loggedInUser: widget.loggedInUser),
     const BlokSelScreen(),
-    const PetugasScreen(),
+    PetugasScreen(loggedInUser: widget.loggedInUser),
     OperasionalSipirScreen(loggedInUser: widget.loggedInUser),
-    const KunjunganScreen(),
+    KunjunganScreen(loggedInUser: widget.loggedInUser),
     PersetujuanScreen(loggedInUser: widget.loggedInUser),
     const LaporanScreen(),
   ];

@@ -4,6 +4,7 @@ import '../model/block.dart';
 import '../model/sel.dart';
 import '../model/kepala_sipir.dart';
 import '../model/insiden.dart';
+import '../model/petugas.dart';
 import '../repositories/narapidana_repository.dart';
 import '../repositories/blok_repository.dart';
 
@@ -123,7 +124,12 @@ class NarapidanaService {
   }
 
   /// Menghapus data narapidana
-  Future<int> hapusNarapidana(int id) async {
+  Future<int> hapusNarapidana(int id, {required Petugas pelaku}) async {
+    if (!const ['Administrasi', 'Kepala Lapas', 'Sipir'].contains(
+      pelaku.jabatan,
+    )) {
+      throw StateError('Akun ini tidak berhak menghapus narapidana.');
+    }
     return _napiRepo.deleteNarapidana(id);
   }
 

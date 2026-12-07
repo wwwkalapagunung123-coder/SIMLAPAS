@@ -10,11 +10,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:aplikasi_lapas/helpers/database_helper.dart';
 import 'package:aplikasi_lapas/main.dart';
 import 'package:aplikasi_lapas/controllers/laporan_controller.dart';
+import 'package:aplikasi_lapas/controllers/kunjungan_controller.dart';
 import 'package:aplikasi_lapas/controllers/narapidana_controller.dart';
 import 'package:aplikasi_lapas/model/narapidana.dart';
+import 'package:aplikasi_lapas/model/petugas.dart';
 import 'package:aplikasi_lapas/services/docx_report_exporter.dart';
+import 'package:aplikasi_lapas/services/petugas_service.dart';
 import 'package:aplikasi_lapas/ui/screen/block_sel_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/detail_narapidana_screen.dart';
+import 'package:aplikasi_lapas/ui/screen/kunjungan_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/laporan_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/narapidana_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/operasional_sipir_screen.dart';
@@ -22,6 +26,16 @@ import 'package:aplikasi_lapas/ui/screen/petugas_screen.dart';
 import 'package:aplikasi_lapas/ui/screen/persetujuan_screen.dart';
 
 late Directory _testDatabaseDirectory;
+
+Future<void> _ensureTestAdministrator() async {
+  if (await DatabaseHelper.instance.canSetupInitialAdministrator()) {
+    await DatabaseHelper.instance.setupInitialAdministrator(
+      nama: 'Admin Uji',
+      nip: 'ADMIN-UJI',
+      password: 'password',
+    );
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -100,6 +114,77 @@ void main() {
   tearDownAll(() async {
     await DatabaseHelper.instance.close();
     await _testDatabaseDirectory.delete(recursive: true);
+  });
+
+  test('administrator is a distinct one-time account role', () async {
+    expect(
+      await DatabaseHelper.instance.canSetupInitialAdministrator(),
+      isTrue,
+    );
+
+    await DatabaseHelper.instance.setupInitialAdministrator(
+      nama: 'Admin Uji',
+      nip: 'ADMIN-UJI',
+      password: 'password',
+    );
+
+    final adminMap = await DatabaseHelper.instance.loginUser(
+      'ADMIN-UJI',
+      'password',
+    );
+    expect(adminMap?['role'], 'Administrasi');
+    expect(Petugas.fromMap(adminMap!) is Administrasi, isTrue);
+    expect(
+      await DatabaseHelper.instance.canSetupInitialAdministrator(),
+      isFalse,
+    );
+    await expectLater(
+      DatabaseHelper.instance.setupInitialAdministrator(
+        nama: 'Admin Kedua',
+        nip: 'ADMIN-KEDUA',
+        password: 'password',
+      ),
+      throwsA(isA<StateError>()),
+    );
+    await expectLater(
+      DatabaseHelper.instance.registerUser(
+        nama: 'Admin Publik',
+        nip: 'ADMIN-PUBLIK',
+        password: 'password',
+        role: 'Administrasi',
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('staff cannot delete petugas or manage visits', () async {
+    final staffMap = (await DatabaseHelper.instance.loginUser(
+      '12345',
+      'password',
+    ))!;
+    final staff = Petugas.fromMap(staffMap);
+    final adminId =
+        (await DatabaseHelper.instance.loginUser(
+              'ADMIN-UJI',
+              'password',
+            ))!['id']
+            as int;
+
+    await expectLater(
+      PetugasService().hapusPetugas(adminId, pelaku: staff),
+      throwsA(isA<StateError>()),
+    );
+    await expectLater(
+      KunjunganController().jadwalkanKunjungan(
+        pelaku: staff,
+        namaPengunjung: 'Pengunjung Uji',
+        hubungan: 'Keluarga',
+        noRegNapi: 'NAPI-UJI',
+        namaNapi: 'Napi Uji',
+        waktu: '10.00 WIB',
+      ),
+      throwsA(isA<StateError>()),
+    );
   });
 
   testWidgets('login form is shown on launch', (WidgetTester tester) async {
@@ -299,10 +384,43 @@ void main() {
   testWidgets('remisi and conditional-release actions are separate', (
     WidgetTester tester,
   ) async {
-    tester.view.physicalSize = const Size(1800, 1000);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+
+    final mobileNoReg =
+        'PERSETUJUAN-MOBILE-${DateTime.now().microsecondsSinceEpoch}';
+    await tester.runAsync(
+      () => DatabaseHelper.instance.insertNarapidana({
+        'no_reg': mobileNoReg,
+        'nama': 'Napi Persetujuan Mobile',
+        'blok': 'Blok Uji',
+        'sel': 'U-01',
+        'tanggal_masuk': '2026-01-01',
+        'estimasi_bebas': '2028-01-01',
+        'status': 'Aktif',
+      }),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: PersetujuanScreen())),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      final db = await DatabaseHelper.instance.database;
+      await db.delete(
+        'narapidana',
+        where: 'no_reg = ?',
+        whereArgs: [mobileNoReg],
+      );
+    });
+
+    tester.view.physicalSize = const Size(1800, 1000);
 
     final suffix = DateTime.now().microsecondsSinceEpoch.toString();
     final noReg = 'PERSETUJUAN-$suffix';
@@ -651,6 +769,70 @@ void main() {
     );
   });
 
+  testWidgets(
+    'kunjungan screen fits a mobile viewport with a scheduled visit',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.runAsync(_ensureTestAdministrator);
+      final id = (await tester.runAsync(
+        () => DatabaseHelper.instance.insertKunjungan({
+          'nama_pengunjung': 'Pengunjung Uji',
+          'hubungan': 'Keluarga',
+          'no_reg_napi': 'KUNJUNGAN-UJI',
+          'nama_napi': 'Napi Uji',
+          'waktu': '10.00 - 10.30 WIB',
+          'status': 'Terjadwal',
+        }),
+      ))!;
+      final staffUser = (await tester.runAsync(
+        () => DatabaseHelper.instance.loginUser('12345', 'password'),
+      ))!;
+      final adminUser = (await tester.runAsync(
+        () => DatabaseHelper.instance.loginUser('ADMIN-UJI', 'password'),
+      ))!;
+
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: KunjunganScreen(loggedInUser: staffUser)),
+          ),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+
+        expect(find.textContaining('Pengunjung Uji'), findsOneWidget);
+        expect(find.text('Jadwalkan Kunjungan'), findsNothing);
+        expect(find.byType(PopupMenuButton<String>), findsNothing);
+        final exception = tester.takeException();
+        expect(exception, isNull);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: KunjunganScreen(loggedInUser: adminUser)),
+          ),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+        expect(find.text('Jadwalkan Kunjungan'), findsOneWidget);
+        expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(
+          () => DatabaseHelper.instance.deleteKunjungan(id),
+        );
+      }
+    },
+  );
+
   testWidgets('petugas screen loads typed petugas data', (
     WidgetTester tester,
   ) async {
@@ -659,8 +841,20 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    await tester.runAsync(_ensureTestAdministrator);
+    final staffUser = (await tester.runAsync(
+      () => DatabaseHelper.instance.loginUser('12345', 'password'),
+    ))!;
+    final adminId =
+        (await tester.runAsync(
+              () => DatabaseHelper.instance.loginUser('ADMIN-UJI', 'password'),
+            ))!['id']
+            as int;
+
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: PetugasScreen())),
+      MaterialApp(
+        home: Scaffold(body: PetugasScreen(loggedInUser: staffUser)),
+      ),
     );
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -668,6 +862,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Dina Pratama'), findsOneWidget);
+    expect(find.byKey(ValueKey('hapus-petugas-$adminId')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -690,10 +885,16 @@ void main() {
         blok: '-',
       ),
     ))!;
+    await tester.runAsync(_ensureTestAdministrator);
+    final adminUser = (await tester.runAsync(
+      () => DatabaseHelper.instance.loginUser('ADMIN-UJI', 'password'),
+    ))!;
 
     try {
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: PetugasScreen())),
+        MaterialApp(
+          home: Scaffold(body: PetugasScreen(loggedInUser: adminUser)),
+        ),
       );
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -723,5 +924,47 @@ void main() {
         () => db.delete('users', where: 'id = ?', whereArgs: [id]),
       );
     }
+  });
+
+  testWidgets('administrator deleting their own account returns to login', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.runAsync(_ensureTestAdministrator);
+    final adminUser = (await tester.runAsync(
+      () => DatabaseHelper.instance.loginUser('ADMIN-UJI', 'password'),
+    ))!;
+    final adminId = adminUser['id'] as int;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: PetugasScreen(loggedInUser: adminUser)),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(ValueKey('hapus-petugas-$adminId')));
+    await tester.pump();
+    expect(find.text('Hapus akun Administrasi?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      await tester.runAsync(() => DatabaseHelper.instance.getUserById(adminId)),
+      isNull,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Selamat datang kembali'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

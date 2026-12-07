@@ -7,9 +7,9 @@ class PetugasRepository {
   final DatabaseHelper _dbHelper;
 
   PetugasRepository({DatabaseHelper? dbHelper})
-      : _dbHelper = dbHelper ?? DatabaseHelper.instance;
+    : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
-  /// Mengambil seluruh petugas dalam bentuk List<Petugas>
+  /// Mengambil seluruh petugas dalam bentuk `List<Petugas>`.
   Future<List<Petugas>> getAllPetugas() async {
     final listMap = await _dbHelper.getAllUsers();
     return listMap.map((map) => Petugas.fromMap(map)).toList();
@@ -20,6 +20,22 @@ class PetugasRepository {
     final userMap = await _dbHelper.loginUser(username, password);
     if (userMap == null) return null;
     return Petugas.fromMap(userMap);
+  }
+
+  Future<bool> canSetupInitialAdministrator() {
+    return _dbHelper.canSetupInitialAdministrator();
+  }
+
+  Future<int> setupInitialAdministrator({
+    required String nama,
+    required String nip,
+    required String password,
+  }) {
+    return _dbHelper.setupInitialAdministrator(
+      nama: nama,
+      nip: nip,
+      password: password,
+    );
   }
 
   /// Pendaftaran user / petugas baru
@@ -67,6 +83,11 @@ class PetugasRepository {
   }
 
   /// Menghapus petugas berdasarkan ID
+  Future<Petugas?> getPetugasById(int id) async {
+    final userMap = await _dbHelper.getUserById(id);
+    return userMap == null ? null : Petugas.fromMap(userMap);
+  }
+
   Future<int> deletePetugas(int id) async {
     return _dbHelper.deleteUser(id);
   }

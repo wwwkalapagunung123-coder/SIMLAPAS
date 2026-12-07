@@ -10,7 +10,7 @@ class NarapidanaRepository {
   NarapidanaRepository({DatabaseHelper? dbHelper})
     : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
-  /// Mengambil semua narapidana dalam bentuk List<Narapidana>
+  /// Mengambil semua narapidana dalam bentuk `List<Narapidana>`.
   Future<List<Narapidana>> getAllNarapidana() async {
     final listMap = await _dbHelper.getAllNarapidana();
     return listMap.map((map) => Narapidana.fromMap(map)).toList();
@@ -67,7 +67,7 @@ class NarapidanaRepository {
     return _dbHelper.deleteNarapidana(id);
   }
 
-  /// Mengambil seluruh riwayat insiden narapidana sebagai List<Insiden>
+  /// Mengambil seluruh riwayat insiden narapidana sebagai `List<Insiden>`.
   Future<List<Insiden>> getInsidenByNapi(String noReg) async {
     final listMap = await _dbHelper.getInsidenByNapi(noReg);
     return listMap.map((map) => Insiden.fromMap(map)).toList();

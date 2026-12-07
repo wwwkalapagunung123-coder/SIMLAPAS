@@ -7,9 +7,9 @@ class BlokRepository {
   final DatabaseHelper _dbHelper;
 
   BlokRepository({DatabaseHelper? dbHelper})
-      : _dbHelper = dbHelper ?? DatabaseHelper.instance;
+    : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
-  /// Mengambil semua blok dalam bentuk List<Blok>
+  /// Mengambil semua blok dalam bentuk `List<Blok>`.
   Future<List<Blok>> getAllBlok() async {
     final listMap = await _dbHelper.getAllBlok();
     return listMap.map((map) => Blok.fromMap(map)).toList();

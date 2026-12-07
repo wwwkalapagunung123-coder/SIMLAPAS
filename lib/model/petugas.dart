@@ -1,4 +1,6 @@
 // file: lib/model/petugas.dart
+import 'dart:developer' as developer;
+
 import 'orang.dart';
 import 'sipir.dart';
 import 'kepala_sipir.dart';
@@ -10,54 +12,39 @@ abstract class Petugas extends Orang {
   final String _nip;
   final String _jabatan;
   final double _gaji;
-  String _shift;
+  String shift;
   String _blokJaga;
   String? _selJaga;
-  String _statusTugas;
+  String statusTugas;
 
   Petugas({
     this.id,
     required String nip,
     required String nama,
-    required String jabatan,
-    double gaji = 0.0,
-    required String shift,
-    String blokJaga = '-',
-    String? selJaga,
-    String statusTugas = 'Tidak Bertugas',
+    required this._jabatan,
+    this._gaji = 0.0,
+    required this.shift,
+    this._blokJaga = '-',
+    this._selJaga,
+    this.statusTugas = 'Tidak Bertugas',
     String? nik,
     DateTime? tanggalLahir,
-  })  : _nip = nip,
-        _jabatan = jabatan,
-        _gaji = gaji,
-        _shift = shift,
-        _blokJaga = blokJaga,
-        _selJaga = selJaga,
-        _statusTugas = statusTugas,
-        super(
-          nik ?? nip,
-          nama,
-          tanggalLahir ?? DateTime(1985, 1, 1),
-        );
+  }) : _nip = nip,
+       super(nik ?? nip, nama, tanggalLahir ?? DateTime(1985, 1, 1));
 
   String get nip => _nip;
   String get jabatan => _jabatan;
   double get gaji => _gaji;
-  String get shift => _shift;
   String get blokJaga => _blokJaga;
   String? get selJaga => _selJaga;
-  String get statusTugas => _statusTugas;
-
-  set shift(String nilai) => _shift = nilai;
-  set statusTugas(String nilai) => _statusTugas = nilai;
+  bool get isAdministrasi => jabatan == 'Administrasi';
 
   String getNip() => _nip;
 
   @override
   String info() => 'Petugas: $nama (NIP: $_nip) - Jabatan: $_jabatan';
 
-  bool get isBertugas =>
-      _blokJaga.trim().isNotEmpty && _blokJaga.trim() != '-';
+  bool get isBertugas => _blokJaga.trim().isNotEmpty && _blokJaga.trim() != '-';
 
   String get labelPenugasan {
     if (!isBertugas) return '-';
@@ -71,13 +58,13 @@ abstract class Petugas extends Orang {
     if (blok == null || blok.trim().isEmpty || blok.trim() == '-') {
       _blokJaga = '-';
       _selJaga = null;
-      _statusTugas = 'Tidak Bertugas';
+      statusTugas = 'Tidak Bertugas';
       return;
     }
 
     _blokJaga = blok.trim();
     _selJaga = (sel != null && sel.trim().isNotEmpty) ? sel.trim() : null;
-    _statusTugas = 'Bertugas';
+    statusTugas = 'Bertugas';
   }
 
   /// Method polimorfis yang WAJIB diimplementasikan oleh subclass (Sipir & KepalaLapas)
@@ -107,6 +94,10 @@ abstract class Petugas extends Orang {
     final statusTugas = (blokJaga != '-' && blokJaga.isNotEmpty)
         ? 'Bertugas'
         : 'Tidak Bertugas';
+
+    if (role == 'Administrasi') {
+      return Administrasi(id: id, nip: nip, nama: nama);
+    }
 
     if (role == 'Kepala Lapas') {
       return KepalaLapas(
@@ -140,7 +131,21 @@ abstract class Petugas extends Orang {
       'nip': nip,
       'role': jabatan,
       'blok': labelPenugasan,
-      if (password != null) 'password': password,
+      'password': ?password,
     };
   }
+}
+
+class Administrasi extends Petugas {
+  Administrasi({super.id, required super.nip, required super.nama})
+    : super(jabatan: 'Administrasi', shift: 'Administrasi');
+
+  @override
+  void lakukanTugas() {
+    developer.log('Administrasi $nama mengelola akun SIMLAPAS.');
+  }
+
+  @override
+  String getDeskripsiTugas() =>
+      'Mengelola akun dan data administrasi SIMLAPAS.';
 }
